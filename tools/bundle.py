@@ -9,6 +9,10 @@ import sys, json, os, re, hashlib, base64
 mp = json.load(open(sys.argv[1]))
 st = json.load(open(sys.argv[2]))
 tpl = open(sys.argv[3], encoding='utf-8').read()
+# the city's geometry and shaders live in src/world.js; inlining them keeps one script to pin in the CSP
+world = open(os.path.join(os.path.dirname(sys.argv[3]), 'world.js'), encoding='utf-8').read()
+assert '/*__WORLD__*/' in tpl and '</script' not in world
+tpl = tpl.replace('/*__WORLD__*/', world)
 out_dir = sys.argv[4]
 
 

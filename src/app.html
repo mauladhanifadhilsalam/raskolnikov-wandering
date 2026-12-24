@@ -534,13 +534,9 @@ function toV2(r) { var o = []; for (var i = 0; i < r.length; i += 2) o.push(new 
 
 // ---------- palette ----------
 var C = {
-  land: new THREE.Color('#d8c690'), granite: new THREE.Color('#8f7f73'), water: new THREE.Color('#5f776d'),
-  park: new THREE.Color('#9da36b'), bridge: new THREE.Color('#6f675e'), street: new THREE.Color('#efe4c4'),
   ink: new THREE.Color('#22180e'), blood: new THREE.Color('#8a2a1c'), ochre: new THREE.Color('#b8871c'), slate: new THREE.Color('#34556b'),
   gold: new THREE.Color('#d9a93a')
 };
-var FACADES = ['#d6b35c', '#dcbf73', '#e3cc8a', '#d9b766', '#e6d6aa', '#c99a72', '#cfa58a', '#b9b49a', '#a8b09a', '#e1c27a', '#d4b98c', '#c4ab7d'].map(function (h) { return new THREE.Color(h); });
-var ROOFS = ['#7e4635', '#8a5240', '#5f6a55', '#6d6a63', '#73493a', '#58604f'].map(function (h) { return new THREE.Color(h); });
 
 // ---------- renderer ----------
 var canvas = $('scene');
@@ -581,150 +577,8 @@ var sc = sun.shadow.camera; sc.left = -700; sc.right = 700; sc.top = 700; sc.bot
 sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.6;
 scene.add(sun); scene.add(sun.target);
 
-// ---------- ground ----------
-var EXT = M.ext; // x0,y0,x1,y1
-function shapesFrom(list) {
-  var shapes = [];
-  list.forEach(function (p) {
-    var outer = ring(p[0]); if (outer.length < 6) return;
-    if (area2(outer) < 0) outer = reverseRing(outer);
-    var sh = new THREE.Shape(toV2(outer));
-    for (var i = 1; i < p.length; i++) { var h = ring(p[i]); if (h.length < 6) continue; if (area2(h) > 0) h = reverseRing(h); sh.holes.push(new THREE.Path(toV2(h))); }
-    shapes.push(sh);
-  });
-  return shapes;
-}
-function reverseRing(r) { var o = []; for (var i = r.length - 2; i >= 0; i -= 2) o.push(r[i], r[i + 1]); return o; }
-function flatMesh(shapes, color, y, depth, opts) {
-  var geo = depth ? new THREE.ExtrudeGeometry(shapes, { depth: depth, bevelEnabled: false, curveSegments: 1 }) : new THREE.ShapeGeometry(shapes, 1);
-  geo.rotateX(-Math.PI / 2);
-  var mat = new THREE.MeshLambertMaterial(Object.assign({ color: color }, opts || {}));
-  var m = new THREE.Mesh(geo, mat); m.position.y = y; m.receiveShadow = true; return m;
-}
-var EMB = 3.2; // embankment height, exaggerated a little
-var water = { material: new THREE.MeshPhongMaterial({ color: C.water, shininess: 60, specular: 0x7d8a80 }) };
-var landMesh, parkMesh, bridgeMesh, streetLines, bldMesh;
-
-function buildGround() {
-  var landShapes = shapesFrom(M.land);
-  var land = flatMesh(landShapes, C.land, -EMB, EMB, {});
-  // embankment sides darker: colour by normal using a second material group
-  land.material = [new THREE.MeshLambertMaterial({ color: C.land }), new THREE.MeshLambertMaterial({ color: C.granite })];
-  landMesh = land; scene.add(land);
-  var wm = new THREE.Mesh(new THREE.ShapeGeometry(shapesFrom(M.water), 1), water.material);
-  wm.geometry.rotateX(-Math.PI / 2); wm.position.y = -EMB + 0.6; wm.receiveShadow = true; scene.add(wm);
-  // beyond the surveyed area the city simply goes on: a plain surround fading into the haze
-  var B = 40000, outer = new THREE.Shape([new THREE.Vector2(EXT[0] - B, EXT[1] - B), new THREE.Vector2(EXT[2] + B, EXT[1] - B), new THREE.Vector2(EXT[2] + B, EXT[3] + B), new THREE.Vector2(EXT[0] - B, EXT[3] + B)]);
-  outer.holes.push(new THREE.Path([new THREE.Vector2(EXT[0], EXT[1]), new THREE.Vector2(EXT[0], EXT[3]), new THREE.Vector2(EXT[2], EXT[3]), new THREE.Vector2(EXT[2], EXT[1])]));
-  var og = new THREE.ShapeGeometry(outer, 1); og.rotateX(-Math.PI / 2);
-  var surround = new THREE.Mesh(og, new THREE.MeshLambertMaterial({ color: new THREE.Color('#bfae80') })); surround.position.y = -0.05; scene.add(surround);
-  parkMesh = flatMesh(shapesFrom(M.parks), C.park, 0.08, 0, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  scene.add(parkMesh);
-  bridgeMesh = flatMesh(shapesFrom(M.br), C.bridge, -0.9, 1.25, {});
-  bridgeMesh.castShadow = true; scene.add(bridgeMesh);
-  // streets as faint centre lines
-  var pos = [];
-  M.s.forEach(function (s) { var r = ring(s[1]); for (var i = 0; i + 3 < r.length; i += 2) { pos.push(r[i], 0.25, -r[i + 1], r[i + 2], 0.25, -r[i + 3]); } });
-  var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  streetLines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: C.street, transparent: true, opacity: 0.55 }));
-  scene.add(streetLines);
-}
-
-// ---------- buildings ----------
-function hash(i) { var x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
-var ISAAC = null, LMP = {};
-S.landmarks.forEach(function (l) { LMP[l.id] = l.p; });
-function buildBuildings() {
-  var P = [], N = [], Cl = [];
-  var tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), nrm = new THREE.Vector3();
-  function pushTri(ax, ay, az, bx, by, bz, cx, cy, cz, nx, ny, nz, col) {
-    // keep winding consistent with the intended normal
-    tmpA.set(bx - ax, by - ay, bz - az); tmpB.set(cx - ax, cy - ay, cz - az); nrm.crossVectors(tmpA, tmpB);
-    if (nrm.x * nx + nrm.y * ny + nrm.z * nz < 0) { var t; t = bx; bx = cx; cx = t; t = by; by = cy; cy = t; t = bz; bz = cz; cz = t; }
-    P.push(ax, ay, az, bx, by, bz, cx, cy, cz); N.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
-    Cl.push(col[0], col[1], col[2], col[3], col[4], col[5], col[6], col[7], col[8]);
-  }
-  var isaac = LMP.isaac;
-  M.b.forEach(function (b, bi) {
-    var lv = b[0], kind = b[1];
-    var outer = ring(b[2]); if (outer.length < 6) return;
-    if (area2(outer) < 0) outer = reverseRing(outer);
-    var holes = [];
-    for (var i = 3; i < b.length; i++) { var h = ring(b[i]); if (h.length < 6) continue; if (area2(h) > 0) h = reverseRing(h); holes.push(h); }
-    var cx = outer[0], cy = outer[1];
-    var hgt = lv * 3.7 + 1.2 + hash(bi) * 1.6;
-    if (kind === 1) hgt = Math.max(hgt, 16);
-    if (isaac && Math.hypot(cx - isaac[0], cy - isaac[1]) < 75) hgt = 38;
-    var fc = FACADES[Math.floor(hash(bi + 7) * FACADES.length)];
-    if (kind === 1) fc = new THREE.Color('#ece3cf');
-    var rc = ROOFS[Math.floor(hash(bi + 13) * ROOFS.length)];
-    var lo = fc.clone().multiplyScalar(0.72), hi = fc;
-    var colWall = function (top) { return top ? hi : lo; };
-    [outer].concat(holes).forEach(function (r) {
-      var n = r.length / 2;
-      for (var i = 0; i < n; i++) {
-        var j = (i + 1) % n;
-        var ax = r[2 * i], ay = -r[2 * i + 1], bx = r[2 * j], by = -r[2 * j + 1];
-        var dx = bx - ax, dz = by - ay; var L = Math.hypot(dx, dz) || 1;
-        // outward normal for a CCW outer ring (map coords) or CW hole, mapped to world x/z
-        var nx = (r[2 * j + 1] - r[2 * i + 1]) / L, nz = (r[2 * j] - r[2 * i]) / L;
-        var c0 = colWall(false), c1 = colWall(true);
-        pushTri(ax, 0, ay, bx, 0, by, bx, hgt, by, nx, 0, nz, [c0.r, c0.g, c0.b, c0.r, c0.g, c0.b, c1.r, c1.g, c1.b]);
-        pushTri(ax, 0, ay, bx, hgt, by, ax, hgt, ay, nx, 0, nz, [c0.r, c0.g, c0.b, c1.r, c1.g, c1.b, c1.r, c1.g, c1.b]);
-      }
-    });
-    var contour = toV2(outer), hv = holes.map(toV2);
-    var tris = THREE.ShapeUtils.triangulateShape(contour, hv);
-    var all = contour.concat.apply(contour, hv);
-    var rcol = [rc.r, rc.g, rc.b, rc.r, rc.g, rc.b, rc.r, rc.g, rc.b];
-    tris.forEach(function (t) {
-      var a = all[t[0]], bb = all[t[1]], c = all[t[2]];
-      pushTri(a.x, hgt, -a.y, bb.x, hgt, -bb.y, c.x, hgt, -c.y, 0, 1, 0, rcol);
-    });
-  });
-  var g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(Cl, 3));
-  bldMesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
-  bldMesh.castShadow = true; bldMesh.receiveShadow = true;
-  scene.add(bldMesh);
-}
-
-// ---------- landmarks ----------
-var goldMat = new THREE.MeshStandardMaterial({ color: C.gold, metalness: 0.75, roughness: 0.32, emissive: 0x3a2706 });
-var whiteMat = new THREE.MeshLambertMaterial({ color: 0xece3cf });
-function addAt(mesh, p, y) { mesh.position.set(p[0], y, -p[1]); mesh.castShadow = true; scene.add(mesh); return mesh; }
-var ghost;
-function buildLandmarks() {
-  var p = LMP.isaac;
-  addAt(new THREE.Mesh(new THREE.CylinderGeometry(17, 18, 22, 32), whiteMat), p, 38 + 11);
-  var dome = new THREE.Mesh(new THREE.SphereGeometry(14.5, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), goldMat); addAt(dome, p, 60);
-  addAt(new THREE.Mesh(new THREE.CylinderGeometry(3, 3.4, 12, 16), goldMat), p, 80);
-  addAt(new THREE.Mesh(new THREE.ConeGeometry(1.4, 9, 8), goldMat), p, 90);
-  [[-28, -28], [28, -28], [-28, 28], [28, 28]].forEach(function (o) { addAt(new THREE.Mesh(new THREE.SphereGeometry(4, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), goldMat), [p[0] + o[0], p[1] + o[1]], 42); });
-  p = LMP.admiralty;
-  addAt(new THREE.Mesh(new THREE.BoxGeometry(22, 30, 22), whiteMat), [p[0], p[1] - 70], 15);
-  addAt(new THREE.Mesh(new THREE.CylinderGeometry(6, 7, 14, 8), whiteMat), [p[0], p[1] - 70], 37);
-  addAt(new THREE.Mesh(new THREE.ConeGeometry(2.6, 30, 8), goldMat), [p[0], p[1] - 70], 59);
-  p = LMP.peterpaul;
-  addAt(new THREE.Mesh(new THREE.BoxGeometry(14, 42, 14), whiteMat), [p[0] - 62, p[1]], 21);
-  addAt(new THREE.Mesh(new THREE.CylinderGeometry(4.5, 6, 16, 8), goldMat), [p[0] - 62, p[1]], 50);
-  addAt(new THREE.Mesh(new THREE.ConeGeometry(2.2, 64, 8), goldMat), [p[0] - 62, p[1]], 90);
-  // the vanished Church of the Assumption on the Hay Market, drawn as a ghost
-  p = LMP.assumption;
-  var gm = new THREE.MeshLambertMaterial({ color: 0xf2ead8, transparent: true, opacity: 0.55, depthWrite: false });
-  var gg = new THREE.MeshLambertMaterial({ color: C.gold, transparent: true, opacity: 0.6, depthWrite: false });
-  ghost = new THREE.Group();
-  var body = new THREE.Mesh(new THREE.BoxGeometry(34, 16, 26), gm); body.position.set(0, 8, 0); ghost.add(body);
-  var bel = new THREE.Mesh(new THREE.BoxGeometry(10, 34, 10), gm); bel.position.set(-24, 17, 0); ghost.add(bel);
-  var spire = new THREE.Mesh(new THREE.ConeGeometry(3, 14, 8), gg); spire.position.set(-24, 41, 0); ghost.add(spire);
-  [[0, 0, 7], [-9, -7, 4.5], [9, -7, 4.5], [-9, 7, 4.5], [9, 7, 4.5]].forEach(function (d) {
-    var dr = new THREE.Mesh(new THREE.CylinderGeometry(d[2] * 0.8, d[2] * 0.8, d[2] * 1.4, 12), gm); dr.position.set(d[0], 16 + d[2] * 0.7, d[1]); ghost.add(dr);
-    var dm = new THREE.Mesh(new THREE.SphereGeometry(d[2], 14, 10), gg); dm.position.set(d[0], 16 + d[2] * 1.4 + d[2] * 0.5, d[1]); ghost.add(dm);
-  });
-  ghost.position.set(p[0], 0, -p[1]); ghost.rotation.y = 0.62; scene.add(ghost);
-}
+// ---------- the city: ground, water, buildings, trees, landmarks, weather (src/world.js) ----------
+/*__WORLD__*/
 
 // ---------- locations ----------
 var LOC = S.locations, locMeshes = {};
@@ -852,7 +706,7 @@ function setLight(st, k) {
   var night = st.el < -4;
   document.body.classList.toggle('night', night);
   labelsNight = night;
-  water.material.color.copy(C.water).lerp(k.top, 0.25);
+  cityLight(st, k, sd);
 }
 var sunDir = new THREE.Vector3(0.3, 0.8, 0.4), labelsNight = false;
 var skyFrom = null, skyTo = null, skyT = 1;
@@ -1275,7 +1129,7 @@ function toast(msg, ms) {
 }
 function setPlan(on) {
   planOn = on; $('t-plan').setAttribute('aria-pressed', on); $('plan-op').hidden = !on;
-  planMesh.visible = on; bldMesh.visible = !on; streetLines.visible = !on; parkMesh.visible = !on; // parks sit too close to the plane and show through
+  planMesh.visible = on; cityLayers(!on);
   chromeCache = null;
 }
 $('t-plan').onclick = function () {
@@ -1617,6 +1471,7 @@ function frame(now) {
   var ext = Math.min(1400, Math.max(500, camD * 0.9)); sc_set(ext);
   fog.near = camD * 0.85 + 300; fog.far = camD * 2.3 + 1800;
   sky.position.copy(camera.position);
+  cityFrame(now, camD);
   controls.update();
   renderer.render(scene, camera);
   updateLabels();
@@ -1629,7 +1484,7 @@ function boot(state) {
   loadMsg.textContent = 'Raising 6,600 buildings…';
   setTimeout(function () {
     try {
-      buildGround(); buildBuildings(); buildLandmarks(); buildPins(); buildRoutes(); buildLabels();
+      buildCity(); buildLandmarks(); buildPins(); buildRoutes(); buildLabels();
       rebuildSeq(); buildTimeline();
       camera.position.set(-900, 1400, 1300); controls.target.set(-400, 0, 0);
       resize();
