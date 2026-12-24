@@ -1,15 +1,27 @@
 """Verify quotes against Garnett and Dostoevsky, and compute street-following routes.
 
 usage: python3 build_story.py data/story.json cache/chapters.json cache/build/graph.pkl data/map.json out.json [cache/ru_chapters.json]
-The last argument is optional; without it the Russian quotes are not checked.
+       python3 build_story.py --quotes-only data/story.json cache/chapters.json data/story.built.json cache/ru_chapters.json
+The Russian chapters are optional in the first form; without them the Russian quotes are not checked.
+
+--quotes-only is for edits to the wording. It checks every quotation and copies the text fields into
+the existing story.built.json, leaving routes and distances alone: a full rebuild downloads today's
+OpenStreetMap, which would move them.
 """
 import sys, json, math, re, heapq, pickle
 
-story = json.load(open(sys.argv[1]))
-chapters = json.load(open(sys.argv[2]))
-G = pickle.load(open(sys.argv[3], 'rb'))
-M = json.load(open(sys.argv[4]))
-OUT = sys.argv[5]
+QUOTES_ONLY = '--quotes-only' in sys.argv
+ARGS = [a for a in sys.argv[1:] if a != '--quotes-only']
+story = json.load(open(ARGS[0]))
+chapters = json.load(open(ARGS[1]))
+if QUOTES_ONLY:
+    OUT, RU = ARGS[2], ARGS[3]
+    BUILT = json.load(open(OUT))
+    M = {'origin': [0, 0], 'k': [1, 1]}
+else:
+    G = pickle.load(open(ARGS[2], 'rb'))
+    M = json.load(open(ARGS[3]))
+    OUT, RU = ARGS[4], ARGS[5] if len(ARGS) > 5 else None
 
 LAT0, LON0 = M['origin']
 KX, KY = M['k']
@@ -39,13 +51,28 @@ for e in story['events']:
         e['qref'] = hits[0].replace('E.', 'Ep.')
 print('quotes checked:', len(story['events']), 'missing:', bad)
 
+# ---------- weather: a scene gets some only where the novel says so, with its own quotation ----------
+abad = 0
+airs = [e for e in story['events'] if e.get('air')]
+for e in airs:
+    q = norm(e['air']['q'])
+    hits = [f"{p}.{ROMAN.get(c, c)}" for p, c, t in book if q in t]
+    if not hits:
+        abad += 1
+        print('AIR QUOTE NOT FOUND', e['id'], '|', e['air']['q'][:90])
+    else:
+        e['air']['ref'] = hits[0].replace('E.', 'Ep.')
+        if e['air']['ref'].split('.')[0] != e['ch'].split('.')[0]:
+            print('WARN air from another part', e['id'], e['ch'], e['air']['ref'])
+print('air quotes checked:', len(airs), 'missing:', abad)
+
 # ---------- Russian quotes: each segment must occur verbatim in Dostoevsky's text ----------
-if len(sys.argv) > 6:
+rbad = 0
+if RU:
     def norm_ru(s):
         s = s.replace('\u2014', '—').replace('\xa0', ' ')
         return re.sub(r'\s+', ' ', s).strip()
-    ru_book = [(c['part'], c['ch'], norm_ru(c['text'])) for c in json.load(open(sys.argv[6]))]
-    rbad = 0
+    ru_book = [(c['part'], c['ch'], norm_ru(c['text'])) for c in json.load(open(RU))]
     for e in story['events']:
         if 'ru' not in e:
             rbad += 1
@@ -64,6 +91,22 @@ if len(sys.argv) > 6:
             if e.get('qref') and e['ruref'] != e['qref']:
                 print('WARN chapter differs', e['id'], e['qref'], e['ruref'])
     print('russian quotes checked:', len(story['events']), 'missing:', rbad)
+
+if QUOTES_ONLY:
+    if bad or abad or rbad:
+        sys.exit('nothing written: fix the quotations above first')
+    TEXT = ('title', 'sum', 'q', 'qref', 'ru', 'ruref', 'tn', 'note_light', 'air')
+    new = {e['id']: e for e in story['events']}
+    assert [e['id'] for e in BUILT['events']] == [e['id'] for e in story['events']], 'scenes were added or moved: do a full build'
+    for b in BUILT['events']:
+        for k in TEXT:
+            if k in new[b['id']]:
+                b[k] = new[b['id']][k]
+            else:
+                b.pop(k, None)
+    json.dump(BUILT, open(OUT, 'w'), ensure_ascii=False, separators=(',', ':'))
+    print('text fields copied into', OUT, '(routes untouched)')
+    sys.exit()
 
 # ---------- routing ----------
 adj, gnodes = G['adj'], G['nodes']

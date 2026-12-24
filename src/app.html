@@ -404,7 +404,7 @@ body.intro-on .mast .readout, body.intro-on #panel, body.intro-on #tools, body.i
       <ul>
         <li>The action covers about fourteen days. The novel has no day numbers, so I count from its own cues. Razumikhin says he has been ill "for the last four days". Part VI begins with "two or three days" of fog. Katerina Ivanovna's funeral, Porfiry's last visit and Svidrigailov's last night all fall on one day. Other reconstructions come out a day shorter or longer.</li>
         <li>"Early in July" is Old Style. Russia used the Julian calendar, so by ours it is the second half of July. The sky in each scene is computed for that date at 59.93° N, in Petersburg local mean time, which is what clocks showed in 1865.</li>
-        <li>That makes Dostoevsky's light literary rather than exact. "Nearly eight o'clock, the sun was setting" (Part II) is more than an hour early; the sun set around 20:55 that week.</li>
+        <li>That makes Dostoevsky's light literary rather than exact. "Nearly eight o'clock, the sun was setting" (Part II) is some three quarters of an hour early; the sun set around 20:45 that evening.</li>
       </ul>
 
       <h3>Where the map is uncertain</h3>
@@ -694,10 +694,11 @@ function sunPos(day, hhmm) {
 var lightNow = null, lightTarget = null;
 function setLight(st, k) {
   var dirEl = Math.max(st.el, 4) * Math.PI / 180;
-  var d = new THREE.Vector3(Math.sin(st.az) * Math.cos(dirEl), Math.sin(dirEl), Math.cos(st.az) * Math.cos(dirEl));
+  // azimuth runs clockwise from north and z points south, hence the minus
+  var d = new THREE.Vector3(Math.sin(st.az) * Math.cos(dirEl), Math.sin(dirEl), -Math.cos(st.az) * Math.cos(dirEl));
   if (st.el < -2) d.set(0.35, 0.8, 0.45).normalize(); // night: soft moonless sky light from overhead
   skyUni.top.value.copy(k.top); skyUni.horizon.value.copy(k.hor); skyUni.sunCol.value.copy(st.el > -1 ? k.sun : new THREE.Color(0, 0, 0));
-  var sd = new THREE.Vector3(Math.sin(st.az) * Math.cos(st.el * Math.PI / 180), Math.sin(st.el * Math.PI / 180), Math.cos(st.az) * Math.cos(st.el * Math.PI / 180));
+  var sd = new THREE.Vector3(Math.sin(st.az) * Math.cos(st.el * Math.PI / 180), Math.sin(st.el * Math.PI / 180), -Math.cos(st.az) * Math.cos(st.el * Math.PI / 180));
   skyUni.sunDir.value.copy(sd);
   sun.color.copy(k.sun); sun.intensity = k.si; hemi.intensity = k.hi;
   hemi.color.copy(k.top).lerp(new THREE.Color('#fff2d0'), 0.45); hemi.groundColor.copy(k.hor).multiplyScalar(0.6);
@@ -710,7 +711,7 @@ function setLight(st, k) {
 }
 var sunDir = new THREE.Vector3(0.3, 0.8, 0.4), labelsNight = false;
 var skyFrom = null, skyTo = null, skyT = 1;
-function blendSky(a, b, t) { return { top: lerpC(a.top, b.top, t), hor: lerpC(a.hor, b.hor, t), sun: lerpC(a.sun, b.sun, t), fog: lerpC(a.fog, b.fog, t), si: a.si + (b.si - a.si) * t, hi: a.hi + (b.hi - a.hi) * t }; }
+function blendSky(a, b, t) { return { top: lerpC(a.top, b.top, t), hor: lerpC(a.hor, b.hor, t), sun: lerpC(a.sun, b.sun, t), fog: lerpC(a.fog, b.fog, t), si: a.si + (b.si - a.si) * t, hi: a.hi + (b.hi - a.hi) * t, air: blendAir(a.air, b.air, t) }; }
 
 // ---------- labels ----------
 var labelLayer = $('labels'), labels = [];
@@ -832,6 +833,11 @@ function renderPanel(e) {
   if (e.who === 'S') fact('Who', 'Svidrigailov, not Raskolnikov');
   if (e.len) fact('Walk', fmtM(e.len) + (e.rc === 'inferred' ? ' · route inferred (dashed)' : ' · streets given by the text'));
   else fact('Walk', e.loc === 'siberia' ? 'off the map' : 'stays put');
+  if (e.air) {
+    var ar = document.createElement('span'); ar.className = 'air'; ar.innerHTML = '<q></q> <span></span>';
+    ar.firstChild.textContent = typo(e.air.q, true); ar.lastChild.textContent = partLabel(e.air.ref) + '.' + (e.air.note ? ' ' + typo(e.air.note) : '');
+    fact('The air', ar);
+  }
   fact('The text', typo(l.text));
   if (l.book) {
     var bk = document.createElement('span');
@@ -963,6 +969,7 @@ function frameFor(e) {
   var dir = camera.position.clone().sub(controls.target); dir.y = 0;
   if (dir.lengthSq() < 1) dir.set(0, 0, 1);
   dir.normalize();
+  if (e.air && e.air.k === 'pink') dir.set(Math.sin(ATTIC.view), 0, Math.cos(ATTIC.view));
   var pol = dist > 2600 ? 0.6 : dist > 1500 ? 0.78 : 0.92;
   var pos = c2.clone().add(dir.multiplyScalar(Math.sin(pol) * dist)); pos.y = Math.cos(pol) * dist;
   // shift so the target sits left of the card on wide screens
@@ -970,7 +977,9 @@ function frameFor(e) {
 }
 function flyTo(fr, dur) {
   if (REDUCED || !dur) { controls.target.copy(fr.target); camera.position.copy(fr.pos); controls.update(); return; }
-  flight = { t0: performance.now(), dur: dur, fromT: controls.target.clone(), fromP: camera.position.clone(), toT: fr.target, toP: fr.pos };
+  var a = camState(), off = fr.pos.clone().sub(fr.target), d = off.length();
+  flight = { t0: performance.now(), dur: dur, from: a, toT: fr.target, toP: fr.pos, d: d, pol: Math.acos(Math.max(-1, Math.min(1, off.y / d))), turn: wrapAngle(Math.atan2(off.x, off.z) - a.az) };
+  if (Math.abs(flight.turn) > 0.6) flight.dur *= 1.8;
 }
 function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
 
@@ -1069,7 +1078,7 @@ function select(id, opts) {
   Object.keys(locMeshes).forEach(function (k) { var g = locMeshes[k]; var on = k === e.loc; g.scale.setScalar(on ? 1.5 : (dayLocs[k] ? 1 : 0.7)); g.userData.ring.material.opacity = on ? 1 : 0.6; });
   // light
   var to = e.day === 99 ? { el: 14, az: 2.0 } : sunPos(e.day, e.t);
-  var k = skyAt(to.el);
+  var k = withAir(skyAt(to.el), e, to.el);
   skyFrom = lightNow ? lightNow : k; skyTo = k; skyT = REDUCED ? 1 : 0; lightTarget = to;
   if (REDUCED) setLight(to, k);
   // siberia
@@ -1437,8 +1446,8 @@ function frame(now) {
   if (intro) introFrame(now);
   if (flight) {
     var t = Math.min(1, (now - flight.t0) / flight.dur), k = ease(t);
-    controls.target.lerpVectors(flight.fromT, flight.toT, k);
-    camera.position.lerpVectors(flight.fromP, flight.toP, k);
+    // swing around the target rather than cutting a straight line through the air above it
+    var f0 = flight.from; setCam(f0.t.clone().lerp(flight.toT, k), f0.d + (flight.d - f0.d) * k, f0.pol + (flight.pol - f0.pol) * k, f0.az + flight.turn * k);
     if (t >= 1) flight = null;
   }
   if (skyT < 1) {
@@ -1469,9 +1478,9 @@ function frame(now) {
   sun.target.position.copy(controls.target);
   sun.position.copy(controls.target).addScaledVector(sunDir, 2000);
   var ext = Math.min(1400, Math.max(500, camD * 0.9)); sc_set(ext);
-  fog.near = camD * 0.85 + 300; fog.far = camD * 2.3 + 1800;
+  fog.near = (camD * 0.85 + 300) * airNow.near; fog.far = (camD * 2.3 + 1800) * airNow.far;
   sky.position.copy(camera.position);
-  cityFrame(now, camD);
+  cityFrame(now, camD, dt);
   controls.update();
   renderer.render(scene, camera);
   updateLabels();

@@ -208,9 +208,9 @@ var GROUND_COLOR = [
   'float px = max(fwidth(vWp.x), fwidth(vWp.z)), near = uDetail * (1.0 - smoothstep(0.35, 1.3, px));',
   'float open = smoothstep(0.45, 0.8, ga.r);',
   // yards and lanes are trodden earth, open ground is worn paving
-  'vec3 g = mix(lin(vec3(0.70, 0.60, 0.43)), lin(vec3(0.765, 0.70, 0.575)), open);',
+  'vec3 g = mix(lin(vec3(0.625, 0.55, 0.425)), lin(vec3(0.70, 0.655, 0.565)), open);',
   'float st = gm.g, road = smoothstep(0.02, 0.16, st);',
-  'vec3 stone = lin(vec3(0.70, 0.665, 0.59));',
+  'vec3 stone = lin(vec3(0.655, 0.63, 0.57));',
   'vec3 cob = texture2D(uCobble, vWp.xz / 9.0).rgb;',
   'stone *= mix(1.0, (0.72 + 0.42 * cob.r) * (0.55 + 0.5 * cob.g), near);',
   // two worn tracks and a dusty crown
@@ -221,7 +221,7 @@ var GROUND_COLOR = [
   'float o = 3.4; float wall = max(max(texture2D(uMask, gp + vec2(o, 0.0) / uExt.zw).r, texture2D(uMask, gp - vec2(o, 0.0) / uExt.zw).r), max(texture2D(uMask, gp + vec2(0.0, o) / uExt.zw).r, texture2D(uMask, gp - vec2(0.0, o) / uExt.zw).r));',
   'float walk = smoothstep(0.0, 0.06, wall) * smoothstep(0.40, 0.62, ga.r + 0.25 * road);',
   'float joints = max(rule(vWp.x, 1.5, 0.09), rule(vWp.z, 1.5, 0.09));',
-  'g = mix(g, lin(vec3(0.885, 0.84, 0.735)) * (1.0 - 0.3 * joints * near), walk * 0.7);',
+  'g = mix(g, lin(vec3(0.80, 0.765, 0.685)) * (1.0 - 0.3 * joints * near), walk * 0.7);',
   // granite along the water
   'float quay = smoothstep(0.10, 0.34, ga.g) * (1.0 - gm.b); g = mix(g, lin(vec3(0.735, 0.665, 0.60)) * (1.0 - 0.25 * joints * near), quay * 0.75);',
   // parks: rough grass, worn at the edges
@@ -660,19 +660,91 @@ function buildTrees() {
 // ---------- hooks for the app ----------
 function buildCity() {
   U.uNoise.value = noiseTexture(); U.uCobble.value = cobbleTexture();
-  buildLandmarks(); buildBuildings(); var waterGeo = buildGround(); bakeCity(waterGeo); buildChimneys(); buildTrees();
+  buildLandmarks(); buildBuildings(); var waterGeo = buildGround(); bakeCity(waterGeo); buildChimneys(); buildTrees(); buildWeather();
 }
 // today's buildings step aside while the 1868 plan is on; the baked shade under them goes too
 function cityLayers(on) {
   [bldMesh, chimneyMesh, treeMesh].forEach(function (m) { if (m) m.visible = on; }); U.uBake.value = on ? 1 : 0;
 }
-var litShare = [[-2, 0], [-4, 0.10], [-6.5, 0.24], [-9, 0.24]];
-function cityLight(st, k, dir) {
-  U.uSunW.value.copy(dir); U.uSunC.value.copy(k.sun);
-  U.uShine.value = Math.max(0, Math.min(1, (st.el + 1) / 4));
-  U.uGlint.value = Math.max(0, Math.min(1, (st.el + 3) / 4)) * Math.max(0.25, Math.min(1, (22 - st.el) / 14));
-  var e = st.el, s = 0;
-  for (var i = 1; i < litShare.length; i++) if (e <= litShare[i][0]) s = litShare[i][1]; else { var a = litShare[i - 1], b = litShare[i]; if (e < a[0]) s = a[1] + (b[1] - a[1]) * (e - a[0]) / (b[0] - a[0]); break; }
-  U.uLit.value = s;
+
+// ---------- weather ----------
+// A scene has weather only where the novel gives it some; its "air" field in data/story.json holds the
+// kind and the verified quotation. Everything else gets the plain computed sky.
+var AIR0 = { near: 1, far: 1, wet: 0, rain: 0, mist: 0, storm: 0, blue: 0, gust: 1, chop: 1, shine: 1, attic: 0, lit: 0 };
+var AIRS = {
+  //        haze                    sky colours pulled toward                              light
+  dust:  { near: 0.35, far: 0.72, top: ['#b9b08e', 0.5], hor: ['#e6cd96', 0.55], fog: ['#e0c98f', 0.7], si: 1.0, hi: 1.02 },
+  clear: { near: 1.5, far: 1.4, blue: 1, shine: 1.7, top: ['#6a97bf', 0.7], hor: ['#dbe3dc', 0.6], fog: ['#dcdfcf', 0.6], si: 1.14, hi: 1.02 },
+  pink:  { attic: 1, chop: 0.6, top: ['#a27f97', 0.55], hor: ['#ee9585', 0.75], fog: ['#c08a86', 0.5], si: 1.3, hi: 0.95 },
+  storm: { near: 0.3, far: 0.7, wet: 1, rain: 1, storm: 1, gust: 3, chop: 2, top: ['#1b2230', 0.8], hor: ['#39414f', 0.8], fog: ['#2b323f', 0.8], si: 0.2, hi: 1.25 },
+  rain:  { near: 0.3, far: 0.72, wet: 1, rain: 0.75, gust: 2, chop: 1.6, top: ['#1f2734', 0.7], hor: ['#3b4350', 0.7], fog: ['#2f3743', 0.7], si: 0.2, hi: 1.25 },
+  wind:  { near: 0.7, far: 0.9, wet: 0.85, gust: 5, chop: 3, top: ['#222b3b', 0.5], hor: ['#434b5c', 0.5], fog: ['#343c4b', 0.5], si: 0.4, hi: 1.2 },
+  mist:  { near: 0.1, far: 0.62, mist: 0.9, wet: 0.7, chop: 0.4, gust: 0.4, shine: 0.25, top: ['#c3c9c4', 0.85], hor: ['#d9dbd2', 0.85], fog: ['#d3d6cd', 0.92], si: 0.45, hi: 1.2 },
+  fresh: { near: 1.4, far: 1.35, wet: 0.18, blue: 0.45, shine: 1.3, top: ['#7aa6c9', 0.55], hor: ['#f0d9a4', 0.4], fog: ['#dfd8b4', 0.5], si: 1.15, hi: 1.04 }
+};
+var airNow = AIR0;
+// how many windows are lit: none by day, most in the late evening, almost none before dawn
+var LIT_HOURS = [[20, 0.20], [22, 0.26], [23, 0.22], [24, 0.13], [25, 0.07], [27, 0.03], [29, 0.03], [30, 0.0]];
+function litAt(e, el) {
+  var h = +e.t.split(':')[0] + e.t.split(':')[1] / 60; if (h < 12) h += 24;
+  var dusk = Math.max(0, Math.min(1, (-el - 0.5) / 5)), s = LIT_HOURS[0][1];
+  for (var i = 1; i < LIT_HOURS.length; i++) if (h >= LIT_HOURS[i - 1][0]) { var a = LIT_HOURS[i - 1], b = LIT_HOURS[i]; s = a[1] + (b[1] - a[1]) * Math.min(1, (h - a[0]) / (b[0] - a[0])); }
+  return s * dusk;
 }
-function cityFrame(now, camD) { if (!REDUCED) U.uTime.value = now / 1000 % 10000; U.uCamD.value = camD; }
+function withAir(k, e, el) {
+  var w = e.air && AIRS[e.air.k], air = {}, o = {}, n; for (n in AIR0) air[n] = w && w[n] != null ? w[n] : AIR0[n];
+  for (n in k) o[n] = k[n];
+  if (e.day !== 99) air.lit = litAt(e, el) * (air.attic ? 0.25 : 1); // on that evening one window has to stand out
+  if (w) { ['top', 'hor', 'fog'].forEach(function (f) { o[f] = k[f].clone().lerp(new THREE.Color(w[f][0]), w[f][1]); }); o.si = k.si * w.si; o.hi = k.hi * w.hi; }
+  o.air = air; return o;
+}
+function blendAir(a, b, t) { a = a || AIR0; b = b || AIR0; var o = {}; for (var n in AIR0) o[n] = a[n] + (b[n] - a[n]) * t; return o; }
+
+// The attic window of II.6. The house is my choice: a real frontage on the left bank, 300 m up the canal
+// from the bridge, facing the sunset.
+var ATTIC = { x: -336, y: -134, h: 13.4, view: -2.45 }, atticFlare = null, rainMesh = null;
+function buildWeather() {
+  var cv = document.createElement('canvas'); cv.width = cv.height = 64; var cx = cv.getContext('2d'), gr = cx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,236,190,1)'); gr.addColorStop(0.12, 'rgba(255,170,80,0.85)'); gr.addColorStop(0.45, 'rgba(255,110,40,0.22)'); gr.addColorStop(1, 'rgba(255,90,30,0)');
+  cx.fillStyle = gr; cx.fillRect(0, 0, 64, 64);
+  atticFlare = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0 }));
+  atticFlare.position.set(ATTIC.x, ATTIC.h, -ATTIC.y - 2.5); atticFlare.scale.setScalar(34); atticFlare.visible = false; scene.add(atticFlare);
+
+  // rain: streaks in a box that travels with the view but stays put in the world as you pan
+  var n = PHONE ? 1600 : 5000, P = new Float32Array(n * 6), E = new Float32Array(n * 2);
+  for (var i = 0; i < n; i++) { for (var j = 0; j < 3; j++) P[i * 6 + j] = P[i * 6 + 3 + j] = hash(i * 3.3 + j * 17.7); E[i * 2 + 1] = 1; }
+  var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('aEnd', new THREE.BufferAttribute(E, 1));
+  rainMesh = new THREE.LineSegments(g, new THREE.ShaderMaterial({
+    uniforms: { uTime: U.uTime, uMid: { value: new THREE.Vector3() }, uBox: { value: 500 }, uAmt: { value: 0 }, uGust: U.uGust }, transparent: true, depthWrite: false,
+    vertexShader: 'attribute float aEnd; uniform float uTime, uBox, uGust; uniform vec3 uMid; varying float vA; void main(){ vec3 lean = vec3(0.05 * uGust, -1.0, 0.03 * uGust); float sp = 0.85 + 0.5 * fract(position.x * 7.0 + position.z * 3.0);' +
+      ' vec3 p = (fract(position + lean * mod(uTime * sp, 64.0) - uMid / uBox) - 0.5) * uBox + uMid; p -= lean * aEnd * uBox * 0.045; vA = 1.0 - aEnd; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }',
+    fragmentShader: 'uniform float uAmt; varying float vA; void main(){ gl_FragColor = vec4(0.74, 0.79, 0.86, uAmt * 0.34 * vA); }'
+  }));
+  rainMesh.frustumCulled = false; rainMesh.renderOrder = 7; rainMesh.visible = false; scene.add(rainMesh);
+}
+
+var WATER_PLAIN = lin('#66725c'), WATER_BLUE = lin('#4f7f9f'), flash = 0, nextFlash = 0, viewDir = new THREE.Vector3();
+function cityLight(st, k, dir) {
+  var a = airNow = k.air || AIR0;
+  U.uSunW.value.copy(dir); U.uSunC.value.copy(k.sun);
+  U.uShine.value = Math.max(0, Math.min(1, (st.el + 1) / 4)) * a.shine * (1 - a.storm);
+  // panes catch the sun when it is low
+  U.uGlint.value = Math.max(0, Math.min(1, (st.el + 3) / 4)) * Math.max(0.2, Math.min(1, (22 - st.el) / 14)) * (1 - 0.8 * a.mist);
+  U.uLit.value = a.lit; U.uWet.value = a.wet; U.uMist.value = a.mist; U.uGust.value = a.gust; U.uChop.value = a.chop;
+  U.uAttic.value.set(ATTIC.x, -ATTIC.y, 7, a.attic);
+  U.uWater.value.copy(WATER_PLAIN).lerp(WATER_BLUE, a.blue);
+  if (atticFlare) { atticFlare.visible = a.attic > 0.02; atticFlare.material.opacity = a.attic; }
+}
+function cityFrame(now, camD, dt) {
+  if (!REDUCED) U.uTime.value = now / 1000 % 10000;
+  U.uCamD.value = camD;
+  rainMesh.visible = airNow.rain > 0.02 && !REDUCED;
+  if (rainMesh.visible) {
+    var u = rainMesh.material.uniforms; camera.getWorldDirection(viewDir);
+    u.uBox.value = camD * 0.85; u.uMid.value.copy(camera.position).addScaledVector(viewDir, camD * 0.5); u.uAmt.value = airNow.rain;
+  }
+  // VI.6 has lightning "every minute"; here it is one soft pulse at a time, well apart, and none with reduced motion
+  if (airNow.storm > 0.6 && !REDUCED) { if (!nextFlash) nextFlash = now + 3500; if (now > nextFlash) { flash = 1; nextFlash = now + 11000 + 9000 * Math.random(); } } else nextFlash = 0;
+  flash = Math.max(0, flash - dt / 0.9);
+  U.uAmb.value = 1.3 * (1 + 1.1 * flash * flash);
+}
