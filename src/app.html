@@ -729,8 +729,8 @@ function buildLabels() {
     mkLabel(l.name, l.ru, l.conf === 'conjectural' ? 'conj' : '', new THREE.Vector3(l.p[0], 36, -l.p[1]), k);
   });
   S.landmarks.forEach(function (l) {
-    var h = { isaac: 104, admiralty: 76, peterpaul: 125, assumption: 50, dostoevsky: 22, winter: 28 }[l.id] || 30;
-    var o = mkLabel(l.name, null, 'lm', new THREE.Vector3(l.p[0], h, -l.p[1]), 'lm:' + l.id);
+    var t = LM_TOP[l.id] || [l.p[0], l.p[1], { assumption: 50, dostoevsky: 22, winter: 28 }[l.id] || 30];
+    mkLabel(l.name, null, 'lm', new THREE.Vector3(t[0], t[2], -t[1]), 'lm:' + l.id);
   });
 }
 var v3 = new THREE.Vector3();
@@ -1484,7 +1484,7 @@ function boot(state) {
   loadMsg.textContent = 'Raising 6,600 buildings…';
   setTimeout(function () {
     try {
-      buildCity(); buildLandmarks(); buildPins(); buildRoutes(); buildLabels();
+      buildCity(); buildPins(); buildRoutes(); buildLabels();
       rebuildSeq(); buildTimeline();
       camera.position.set(-900, 1400, 1300); controls.target.set(-400, 0, 0);
       resize();

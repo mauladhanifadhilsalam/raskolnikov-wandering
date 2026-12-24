@@ -3,9 +3,13 @@
 usage: python3 -I tools/parks_1868.py data/map.json assets/plan-1868.jpg data/parks_1868.json [REVIEW_SHEET.png]
 
 OpenStreetMap's greenery is today's: traffic islands, courtyard lawns, post-war squares. This drops
-every patch under MIN_AREA, then measures the rest against Musnitsky's plan, where gardens are
-stippled dark and open ground is bare paper. The measure only proposes. The decision for each patch
-is written by hand under "verdicts" and kept when the script runs again.
+every patch under MIN_AREA and cuts the rest out of Musnitsky's plan on a review sheet. The verdicts
+in the output file were then made by eye, patch by patch:
+  garden  stippled ground or drawn trees     -> grass and trees
+  meadow  olive tint, or kitchen-garden rows -> grass, no trees
+  out     bare paper, buildings or water     -> no green at all
+"ink" (the share of the patch darker than paper) is only a hint: it also counts pink building blocks,
+water and lettering. Verdicts are kept when the script runs again; a patch without one stays out.
 Needs numpy and Pillow.
 """
 import sys, json, os
@@ -35,7 +39,7 @@ verdicts = old.get('verdicts', {})
 rows, tiles = [], []
 for i, poly in enumerate(M['parks']):
     a = area(poly[0]) - sum(area(h) for h in poly[1:])
-    if a < MIN_AREA:
+    if a < MIN_AREA and str(i) not in verdicts:  # a small patch counts only if someone judged it
         continue
     im = Image.new('1', (W, H))
     d = ImageDraw.Draw(im)
@@ -55,10 +59,21 @@ for i, poly in enumerate(M['parks']):
     tiles.append((i, poly, c, max(max(xs) - min(xs), max(ys) - min(ys))))
 rows.sort(key=lambda r: -r['m2'])
 n_all = len(M['parks'])
-keep = sorted(r['i'] for r in rows if verdicts.get(str(r['i']), {}).get('keep', r['ink'] > 0.5))
-kept_area = sum(r['m2'] for r in rows if r['i'] in set(keep))
-print(f'{n_all} patches today; {len(rows)} of at least {MIN_AREA} m2; {len(keep)} kept, {kept_area / 1e6:.2f} km2; reviewed by hand: {sum(str(r["i"]) in verdicts for r in rows)}')
-json.dump({'min_area': MIN_AREA, 'keep': keep, 'verdicts': verdicts, 'measured': rows}, open(OUT, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+def kind(r):
+    return verdicts.get(str(r['i']), {}).get('kind', 'out')
+
+
+big = sum(r['m2'] >= MIN_AREA for r in rows)
+print(f'{n_all} patches today; {big} of at least {MIN_AREA} m2, {len(rows) - big} smaller ones judged anyway')
+for k in ('garden', 'meadow', 'out', 'no verdict'):
+    s = [r for r in rows if (kind(r) if str(r['i']) in verdicts else 'no verdict') == k]
+    print(f'  {k}: {len(s)}, {sum(r["m2"] for r in s) / 1e6:.2f} km2')
+hint = sum((r['ink'] > 0.5) == (kind(r) != 'out') for r in rows)
+print(f'  the ink hint alone would have agreed on {hint} of {len(rows)}')
+with open(OUT, 'w', encoding='utf-8') as f:  # one patch per line, so a changed verdict is a one-line diff
+    f.write('{"min_area": %d,\n"verdicts": {\n' % MIN_AREA)
+    f.write(',\n'.join(f'"{r["i"]}": ' + json.dumps(verdicts[str(r['i'])], ensure_ascii=False) for r in rows if str(r['i']) in verdicts))
+    f.write('},\n"measured": [\n' + ',\n'.join(json.dumps(r) for r in rows) + ']}\n')
 
 if SHEET:
     src = Image.open(sys.argv[2]).convert('RGB')

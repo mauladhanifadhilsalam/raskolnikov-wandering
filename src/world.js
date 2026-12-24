@@ -41,7 +41,7 @@ var U = {
   uTop: skyUni.top, uHor: skyUni.horizon,
   uSunW: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color(1, 1, 1) }, uGlint: { value: 0 },
   uLit: { value: 0 }, uAttic: { value: new THREE.Vector4(0, 0, 0, 0) },
-  uWet: { value: 0 }, uMist: { value: 0 }, uMistC: { value: new THREE.Color('#cfd3cb') }, uChop: { value: 1 },
+  uWet: { value: 0 }, uMist: { value: 0 }, uMistC: { value: new THREE.Color('#cfd3cb') }, uChop: { value: 1 }, uGust: { value: 1 }, uShine: { value: 0 },
   uWater: { value: lin('#66725c') }, uCamD: { value: 1000 },
   uEye: { value: camera.position }, // three.js r147 doesn't send cameraPosition to Lambert materials
   uAmb: { value: 1.3 }, // the sky's share of the light; the colours here are true sRGB, darker than the app's old ones
@@ -95,7 +95,7 @@ function cobbleTexture() {
 var W_PARS = [
   'varying vec3 vWp; varying vec3 vWn;',
   'uniform vec4 uExt; uniform sampler2D uMask, uAo, uNoise, uCobble;',
-  'uniform float uTime, uDetail, uBake, uGlint, uLit, uWet, uMist, uChop, uCamD, uDirectAo, uAmb;',
+  'uniform float uTime, uDetail, uBake, uGlint, uLit, uWet, uMist, uChop, uCamD, uDirectAo, uAmb, uGust, uShine;',
   'uniform vec3 uEye, uTop, uHor, uSunW, uSunC, uMistC, uWater; uniform vec4 uAttic;',
   'vec3 lin(vec3 c){ return pow(c, vec3(2.2)); }',
   'vec2 buv(vec2 xz){ return vec2(xz.x - uExt.x, -xz.y - uExt.y) / uExt.zw; }',
@@ -136,7 +136,7 @@ function patch(mat, o) {
 }
 
 // ---------- the bake: the city seen once from straight above ----------
-// Mask, about a metre per pixel:  R roof height   G street, 0 at the kerb to 1 mid-road   B water   A park
+// Mask, about a metre per pixel:  R roof height   G street, 0 at the kerb to 1 mid-road   B water   A green, 1 garden, 0.6 meadow
 // Shade, half that:               R open sky seen from the ground   G nearness of the opposite bank side
 function bakeMaterial(body, attrs) {
   return new THREE.ShaderMaterial({
@@ -173,9 +173,10 @@ function bakeCity(waterGeo) {
     t.texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); return t;
   }
   var mask = target(big, true), shade = target(small, true), bs = new THREE.Scene(), cam = new THREE.Camera();
-  var parkGeo = flatGeo(shapesFrom(M.parks)), stGeo = streetGeometry();
-  [[bldMesh.geometry, 'vec4(vA / ' + MAXH.toFixed(1) + ', 0.0, 0.0, 0.0)'], [stGeo, 'vec4(0.0, 1.0 - abs(vA), 0.0, 0.0)', 'attribute float aAcross;'],
-   [waterGeo, 'vec4(0.0, 0.0, 1.0, 0.0)'], [parkGeo, 'vec4(0.0, 0.0, 0.0, 1.0)']].forEach(function (q) {
+  var parkGeo = flatGeo(shapesFrom(M.parks)), meadGeo = flatGeo(shapesFrom(M.mead)), stGeo = streetGeometry();
+  var tall = 'vec4(vA / ' + MAXH.toFixed(1) + ', 0.0, 0.0, 0.0)';
+  bldMesh.children.map(function (m) { return [m.geometry, tall]; }).concat([[lmStone.geometry, tall], [stGeo, 'vec4(0.0, 1.0 - abs(vA), 0.0, 0.0)', 'attribute float aAcross;'],
+   [waterGeo, 'vec4(0.0, 0.0, 1.0, 0.0)'], [parkGeo, 'vec4(0.0, 0.0, 0.0, 1.0)'], [meadGeo, 'vec4(0.0, 0.0, 0.0, 0.6)']]).forEach(function (q) {
     var m = new THREE.Mesh(q[0], bakeMaterial(q[1], q[2])); m.frustumCulled = false; bs.add(m);
   });
   var oldC = new THREE.Color(), oldA = renderer.getClearAlpha(); renderer.getClearColor(oldC);
@@ -197,7 +198,7 @@ function bakeCity(waterGeo) {
   renderer.setRenderTarget(shade); renderer.render(qs, cam); renderer.setRenderTarget(null);
   renderer.setClearColor(oldC, oldA); renderer.shadowMap.autoUpdate = shadows;
   U.uMask.value = mask.texture; U.uAo.value = shade.texture;
-  parkGeo.dispose(); stGeo.dispose(); q.geometry.dispose();
+  parkGeo.dispose(); meadGeo.dispose(); stGeo.dispose(); q.geometry.dispose();
 }
 
 // ---------- ground ----------
@@ -207,13 +208,14 @@ var GROUND_COLOR = [
   'float px = max(fwidth(vWp.x), fwidth(vWp.z)), near = uDetail * (1.0 - smoothstep(0.35, 1.3, px));',
   'float open = smoothstep(0.45, 0.8, ga.r);',
   // yards and lanes are trodden earth, open ground is worn paving
-  'vec3 g = mix(lin(vec3(0.70, 0.60, 0.43)), lin(vec3(0.83, 0.765, 0.62)), open);',
+  'vec3 g = mix(lin(vec3(0.70, 0.60, 0.43)), lin(vec3(0.765, 0.70, 0.575)), open);',
   'float st = gm.g, road = smoothstep(0.02, 0.16, st);',
   'vec3 stone = lin(vec3(0.70, 0.665, 0.59));',
   'vec3 cob = texture2D(uCobble, vWp.xz / 9.0).rgb;',
   'stone *= mix(1.0, (0.72 + 0.42 * cob.r) * (0.55 + 0.5 * cob.g), near);',
   // two worn tracks and a dusty crown
   'stone *= 1.0 + 0.10 * (n1.r - 0.5) - 0.13 * box(st, 0.42, 0.62, 0.12) * (0.4 + n1.g);',
+  'g *= mix(1.0, (0.80 + 0.30 * cob.r) * (0.72 + 0.32 * cob.g), near * open * 0.8); g *= 1.0 - 0.16 * smoothstep(0.45, 0.75, n1.g) * open;',
   'g = mix(g, stone, road);',
   // flagstones between the kerb and the house fronts
   'float o = 3.4; float wall = max(max(texture2D(uMask, gp + vec2(o, 0.0) / uExt.zw).r, texture2D(uMask, gp - vec2(o, 0.0) / uExt.zw).r), max(texture2D(uMask, gp + vec2(0.0, o) / uExt.zw).r, texture2D(uMask, gp - vec2(0.0, o) / uExt.zw).r));',
@@ -223,8 +225,9 @@ var GROUND_COLOR = [
   // granite along the water
   'float quay = smoothstep(0.10, 0.34, ga.g) * (1.0 - gm.b); g = mix(g, lin(vec3(0.735, 0.665, 0.60)) * (1.0 - 0.25 * joints * near), quay * 0.75);',
   // parks: rough grass, worn at the edges
-  'float park = smoothstep(0.35, 0.75, gm.a + (n2.r - 0.5) * 0.3) * (1.0 - road * 0.85);',
+  'float park = smoothstep(0.24, 0.5, gm.a + (n2.r - 0.5) * 0.24) * (1.0 - road * 0.85);',
   'vec3 grass = mix(lin(vec3(0.47, 0.52, 0.295)), lin(vec3(0.60, 0.61, 0.36)), n1.b) * (0.86 + 0.28 * n2.g);',
+  'grass = mix(lin(vec3(0.655, 0.625, 0.40)) * (0.8 + 0.4 * n2.g), grass, smoothstep(0.65, 0.95, gm.a));',
   'g = mix(g, grass, park);',
   'g *= (0.82 + 0.36 * n0.g) * (0.90 + 0.20 * n1.a) * mix(1.0, 0.86 + 0.28 * n2.b, near);',
   'float puddle = uWet * smoothstep(0.52, 0.66, n1.g * 0.6 + n2.a * 0.4) * (1.0 - park);',
@@ -284,11 +287,27 @@ function waterMaterial() {
   });
 }
 
+// ---------- tiles: only the parts of the city in view are drawn ----------
+var TILE = 900;
+function tileKey(x, y) { return Math.floor(x / TILE) + ',' + Math.floor(y / TILE); }
+function tileSphere(key) { var k = key.split(','); return new THREE.Sphere(new THREE.Vector3((+k[0] + 0.5) * TILE, 15, -(+k[1] + 0.5) * TILE), TILE * 1.1); }
+// one instanced mesh per tile; three.js culls by the geometry's sphere, so each tile gets its own copy of that
+function instanced(geo, mat, list, place) {
+  var by = {}, grp = new THREE.Group(), o = new THREE.Object3D();
+  list.forEach(function (t, i) { var k = tileKey(t[0], t[1]); (by[k] = by[k] || []).push(i); });
+  Object.keys(by).forEach(function (k) {
+    var g = new THREE.BufferGeometry(); Object.keys(geo.attributes).forEach(function (n) { g.setAttribute(n, geo.attributes[n]); }); if (geo.index) g.setIndex(geo.index);
+    g.boundingSphere = tileSphere(k); var m = new THREE.InstancedMesh(g, mat, by[k].length);
+    by[k].forEach(function (i, j) { o.rotation.set(0, 0, 0); place(list[i], o, i); o.updateMatrix(); m.setMatrixAt(j, o.matrix); }); grp.add(m);
+  });
+  scene.add(grp); return grp;
+}
+
 // ---------- buildings ----------
 // Petersburg's sheet-iron roofs were painted, mostly red-brown or green, or left grey
 var FACADE_HEX = ['#d9b35a', '#e0c070', '#e6cf8c', '#dcb861', '#e9dbb2', '#cf9f74', '#d6ab8e', '#c2bca0', '#b0b89e', '#e4c67c', '#d9bd8e', '#cbb07c'];
 var ROOF_HEX = ['#96594a', '#8a5144', '#a06552', '#7f4f42', '#6f7f68', '#7d8a72', '#647562', '#8b877c', '#9a9384', '#78766f'];
-var T_ROOF = 0, T_WALL = 1, T_CHURCH = 2, T_CAP = 3;
+var T_ROOF = 0, T_WALL = 1, T_CHURCH = 2, T_CAP = 3, T_FORT = 4;
 
 // The roof ring moved inward by d along each corner's bisector, or null if that folds any edge over.
 // The roof's own area must lie to the left of the ring: outer rings run anticlockwise, holes clockwise.
@@ -332,7 +351,7 @@ function cleanRing(r) { var o = [], n = r.length; for (var i = 0; i < n; i += 2)
 
 var chimneys = [];
 function buildBuildings() {
-  var P = [], N = [], K = [], F = [], T = [], I = [], nv = 0;
+  var P = [], N = [], K = [], F = [], T = [], I = null, tiles = {}, nv = 0;
   // F: metres along the wall or eave, its length, wall height or distance up the slope, slope length
   function vert(x, y, z, nx, ny, nz, c, rnd, u, L, h, d, type, floors) {
     P.push(x, y, z); N.push(nx * 127, ny * 127, nz * 127, 0); K.push(c.r * 255, c.g * 255, c.b * 255, rnd * 255);
@@ -344,12 +363,14 @@ function buildBuildings() {
   M.b.forEach(function (b, bi) {
     var lv = b[0], kind = b[1], outer = cleanRing(ring(b[2])); if (outer.length < 6) return;
     if (area2(outer) < 0) outer = reverseRing(outer);
+    var tk = tileKey(outer[0], outer[1]); I = tiles[tk] = tiles[tk] || [];
     var rings = [outer];
     for (var i = 3; i < b.length; i++) { var h = cleanRing(ring(b[i])); if (h.length < 6) continue; if (area2(h) > 0) h = reverseRing(h); rings.push(h); }
     var hgt = lv * 3.7 + 1.2 + hash(bi) * 1.6, floors = Math.max(1, Math.round(lv)), type = T_WALL;
     if (kind === 1) { hgt = Math.max(hgt, 16); type = T_CHURCH; floors = 2; }
-    if (isaac && Math.hypot(outer[0] - isaac[0], outer[1] - isaac[1]) < 75) { hgt = 38; type = T_CHURCH; floors = 2; }
-    var fc = type === T_CHURCH ? white : FAC[Math.floor(hash(bi + 7) * FAC.length)], rc = ROOF[Math.floor(hash(bi + 13) * ROOF.length)], rnd = hash(bi + 29);
+    if (inRing(isaac[0], isaac[1], outer)) return; // buildLandmarks() models St Isaac's
+    if (area2(outer) > 1e5 && inRing(LMP.peterpaul[0], LMP.peterpaul[1], outer)) { hgt = 11; type = T_FORT; } // the fortress curtain wall, not a tenement
+    var fc = type === T_CHURCH ? white : type === T_FORT ? new THREE.Color('#a87a64') : FAC[Math.floor(hash(bi + 7) * FAC.length)], rc = ROOF[Math.floor(hash(bi + 13) * ROOF.length)], rnd = hash(bi + 29);
     rings.forEach(function (r) {
       var n = r.length / 2;
       for (var i = 0; i < n; i++) {
@@ -392,15 +413,17 @@ function buildBuildings() {
       }
     }
   });
-  var g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(N), 4, true));
-  g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(K), 4, true));
-  g.setAttribute('aFac', new THREE.BufferAttribute(new Int16Array(F), 4));
-  g.setAttribute('aMeta', new THREE.BufferAttribute(new Uint8Array(T), 4));
-  g.setIndex(new THREE.BufferAttribute(new Uint32Array(I), 1));
-  bldMesh = new THREE.Mesh(g, buildingMaterial());
-  bldMesh.castShadow = bldMesh.receiveShadow = true; scene.add(bldMesh);
+  var at = {
+    position: new THREE.BufferAttribute(new Float32Array(P), 3), normal: new THREE.BufferAttribute(new Int8Array(N), 4, true),
+    aCol: new THREE.BufferAttribute(new Uint8Array(K), 4, true), aFac: new THREE.BufferAttribute(new Int16Array(F), 4), aMeta: new THREE.BufferAttribute(new Uint8Array(T), 4)
+  }, mat = buildingMaterial();
+  bldMesh = new THREE.Group();
+  Object.keys(tiles).forEach(function (k) {
+    var g = new THREE.BufferGeometry(); Object.keys(at).forEach(function (n) { g.setAttribute(n, at[n]); });
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(tiles[k]), 1)); g.boundingSphere = tileSphere(k);
+    var m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; bldMesh.add(m);
+  });
+  scene.add(bldMesh);
 }
 function buildingMaterial() {
   return patch(new THREE.MeshLambertMaterial({ color: 0xffffff }), {
@@ -410,7 +433,7 @@ function buildingMaterial() {
     color: [
       'vec3 base = lin(vCol.rgb); float seed = floor(vCol.a * 255.0 + 0.5), type = floor(vMeta.x + 0.5); gPane = 0.0; gRoof = 0.0;',
       'float u = vFac.x, fu = fwidth(u);',
-      'if (type < 0.5 || type > 2.5) {',
+      'if (type < 0.5 || (type > 2.5 && type < 3.5)) {',
       // --- roofs: painted sheet iron, standing seams down the slope, a ridge that catches light
       '  vec4 r0 = texture2D(uNoise, vWp.xz / 47.0 + seed * 0.13), r1 = texture2D(uNoise, vWp.xz / 9.0);',
       '  base *= 0.80 + 0.26 * r0.r + 0.20 * r1.g; base = mix(base, base * vec3(1.12, 0.88, 0.74), smoothstep(0.55, 0.85, r0.b) * 0.6); gRoof = 1.0;',
@@ -425,9 +448,9 @@ function buildingMaterial() {
       '  vec2 outp = buv(vWp.xz + vWn.xz * 2.8); float nb = texture2D(uMask, outp).r * ' + MAXH.toFixed(1) + '; float sky = texture2D(uAo, outp).r;',
       '  ao = mix(mix(1.0, sky, uBake), 1.0, smoothstep(0.0, 1.15, y / H)); ao = ao * 0.9 + 0.1;',
       '  float court = 1.0 - smoothstep(0.30, 0.52, sky);', // enclosed yards are plainer and dirtier than street fronts
-      '  float blank = step(1.5, nb);',                     // a neighbour stands against this wall: a bare firewall above its roof
+      '  float blank = max(step(1.5, nb), step(3.5, type));',                     // a neighbour stands against this wall: a bare firewall above its roof
       '  vec4 p0 = texture2D(uNoise, vec2(u + seed * 7.0, y) / 19.0), p1 = texture2D(uNoise, vec2(u, y + seed) / 4.3);',
-      '  base = mix(base, lin(vec3(0.66, 0.575, 0.425)), court * 0.45 + blank * 0.4);',
+      '  base = mix(base, lin(vec3(0.66, 0.575, 0.425)), court * 0.45 + blank * 0.4 * step(type, 3.5));',
       '  vec3 trim = mix(base, lin(vec3(0.94, 0.905, 0.82)), type > 1.5 ? 0.3 : 0.62 * (1.0 - court * 0.7));',
       '  vec3 w = base * (0.86 + 0.20 * p0.r + 0.10 * p1.g);',
       // soot below the cornice, splash and damp above the pavement
@@ -476,35 +499,106 @@ function buildingMaterial() {
 }
 function buildChimneys() {
   var g = new THREE.BoxGeometry(1.5, 2.6, 0.95); g.translate(0, 1.0, 0);
-  chimneyMesh = new THREE.InstancedMesh(g, patch(new THREE.MeshLambertMaterial({ color: 0xffffff }), {
-    color: 'float ch = h11(floor(vWp.x * 0.5) + floor(vWp.z * 0.5) * 57.0); diffuseColor.rgb = mix(lin(vec3(0.62, 0.41, 0.33)), lin(vec3(0.80, 0.75, 0.66)), step(0.55, ch)) * (vWn.y > 0.5 ? 0.35 : 1.0) * mix(1.0, 0.7, uWet);' }), chimneys.length);
-  var o = new THREE.Object3D();
-  chimneys.forEach(function (c, i) { o.position.set(c[0], c[2], -c[1]); o.rotation.y = c[3]; o.scale.set(0.8 + c[4] * 0.9, 0.8 + c[4] * 0.6, 1); o.updateMatrix(); chimneyMesh.setMatrixAt(i, o.matrix); });
-  chimneyMesh.frustumCulled = false; chimneyMesh.castShadow = !PHONE; scene.add(chimneyMesh);
+  var mat = patch(new THREE.MeshLambertMaterial({ color: 0xffffff }), {
+    color: 'float ch = h11(floor(vWp.x * 0.5) + floor(vWp.z * 0.5) * 57.0); diffuseColor.rgb = mix(lin(vec3(0.62, 0.41, 0.33)), lin(vec3(0.80, 0.75, 0.66)), step(0.55, ch)) * (vWn.y > 0.5 ? 0.35 : 1.0) * mix(1.0, 0.7, uWet);' });
+  chimneyMesh = instanced(g, mat, chimneys, function (c, o) { o.position.set(c[0], c[2], -c[1]); o.rotation.y = c[3]; o.scale.set(0.8 + c[4] * 0.9, 0.8 + c[4] * 0.6, 1); });
+  chimneyMesh.children.forEach(function (m) { m.castShadow = !PHONE; });
 }
 
 // ---------- landmarks ----------
-var goldMat = new THREE.MeshStandardMaterial({ color: C.gold, metalness: 0.75, roughness: 0.32, emissive: 0x3a2706 });
-var whiteMat = new THREE.MeshLambertMaterial({ color: 0xece3cf });
-function addAt(mesh, p, y) { mesh.position.set(p[0], y, -p[1]); mesh.castShadow = true; scene.add(mesh); return mesh; }
-var ghost;
+// Overall heights are published figures: St Isaac's 101.5 m (dome 25.8 m across, 48 portico columns
+// of 17 m), the fortress cathedral 122.5 m, the Admiralty 72.5 m with a 23 m spire. The tiers in
+// between are drawn by eye. Positions and axes come from the OpenStreetMap footprints.
+var LM_TOP = {}; // where each label hangs
+function rectOf(r) { // smallest enclosing rectangle: centre and angle of its first side
+  var best = null, n = r.length / 2;
+  for (var i = 0; i < n; i++) {
+    var j = (i + 1) % n, t = Math.atan2(r[2 * j + 1] - r[2 * i + 1], r[2 * j] - r[2 * i]), c = Math.cos(t), s = Math.sin(t), a = 1e9, b = -1e9, e = 1e9, f = -1e9;
+    for (var k = 0; k < n; k++) { var u = r[2 * k] * c + r[2 * k + 1] * s, v = -r[2 * k] * s + r[2 * k + 1] * c; a = Math.min(a, u); b = Math.max(b, u); e = Math.min(e, v); f = Math.max(f, v); }
+    if (!best || (b - a) * (f - e) < best.A) { var U0 = (a + b) / 2, V0 = (e + f) / 2; best = { A: (b - a) * (f - e), t: t, x: U0 * c - V0 * s, y: U0 * s + V0 * c, w: b - a, h: f - e }; }
+  }
+  return best;
+}
+function inRing(x, y, r) {
+  var c = false, n = r.length;
+  for (var i = 0, j = n - 2; i < n; j = i, i += 2) if ((r[i + 1] > y) !== (r[j + 1] > y) && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) c = !c;
+  return c;
+}
+function Parts() { // collects shapes for one material into a single mesh
+  var P = [], N = [], K = [];
+  this.tint = new THREE.Color(1, 1, 1);
+  this.add = function (g, m) {
+    g = g.index ? g.toNonIndexed() : g; g.applyMatrix4(m); var p = g.attributes.position.array, n = g.attributes.normal.array;
+    for (var i = 0; i < p.length; i++) { P.push(p[i]); N.push(n[i]); }
+    for (i = 0; i < p.length; i += 3) K.push(this.tint.r, this.tint.g, this.tint.b); g.dispose();
+  };
+  this.mesh = function (mat) {
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3));
+    var m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; scene.add(m); return m;
+  };
+}
+function stoneMat() {
+  return patch(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }), { color: [
+    'vec4 sn = texture2D(uNoise, vec2(vWp.x + vWp.z, vWp.y) / 21.0); diffuseColor.rgb *= (0.84 + 0.32 * sn.r) * (vWn.y > 0.7 ? 0.7 : 1.0) * mix(1.0, 0.75, uWet);',
+    'ao = mix(0.6, 1.0, smoothstep(0.0, 14.0, vWp.y));'].join('\n') });
+}
+function goldMat() {
+  // gilding: mostly a warm mirror of the scene's own sky, so it is dull at dawn and blazes at noon
+  return patch(new THREE.MeshLambertMaterial({ color: lin('#c98f2c') }), { out: [
+    'vec3 gv = normalize(uEye - vWp), gr = reflect(-gv, normalize(vWn)); outgoingLight = mix(outgoingLight, skyRefl(gr) * vec3(1.35, 0.92, 0.36), 0.42);',
+    'float gs = max(dot(gr, normalize(uSunW)), 0.0); outgoingLight += lin(uSunC) * vec3(1.0, 0.8, 0.4) * (pow(gs, 60.0) * 2.4 + pow(gs, 6.0) * 0.35) * uShine;'].join('\n') });
+}
+var ghost, lmStone, lmGold, isaacRing = null;
 function buildLandmarks() {
-  var p = LMP.isaac;
-  addAt(new THREE.Mesh(new THREE.CylinderGeometry(17, 18, 22, 32), whiteMat), p, 38 + 11);
-  var dome = new THREE.Mesh(new THREE.SphereGeometry(14.5, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), goldMat); addAt(dome, p, 60);
-  addAt(new THREE.Mesh(new THREE.CylinderGeometry(3, 3.4, 12, 16), goldMat), p, 80);
-  addAt(new THREE.Mesh(new THREE.ConeGeometry(1.4, 9, 8), goldMat), p, 90);
-  [[-28, -28], [28, -28], [-28, 28], [28, 28]].forEach(function (o) { addAt(new THREE.Mesh(new THREE.SphereGeometry(4, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), goldMat), [p[0] + o[0], p[1] + o[1]], 42); });
-  p = LMP.admiralty;
-  addAt(new THREE.Mesh(new THREE.BoxGeometry(22, 30, 22), whiteMat), [p[0], p[1] - 70], 15);
-  addAt(new THREE.Mesh(new THREE.CylinderGeometry(6, 7, 14, 8), whiteMat), [p[0], p[1] - 70], 37);
-  addAt(new THREE.Mesh(new THREE.ConeGeometry(2.6, 30, 8), goldMat), [p[0], p[1] - 70], 59);
-  p = LMP.peterpaul;
-  addAt(new THREE.Mesh(new THREE.BoxGeometry(14, 42, 14), whiteMat), [p[0] - 62, p[1]], 21);
-  addAt(new THREE.Mesh(new THREE.CylinderGeometry(4.5, 6, 16, 8), goldMat), [p[0] - 62, p[1]], 50);
-  addAt(new THREE.Mesh(new THREE.ConeGeometry(2.2, 64, 8), goldMat), [p[0] - 62, p[1]], 90);
+  var st = new Parts(), gd = new Parts(), o = new THREE.Object3D(), base = new THREE.Matrix4();
+  // local frame: u along the footprint's first axis, v across it, y up
+  function at(x, y, t) { o.position.set(x, 0, -y); o.rotation.set(0, t, 0); o.scale.set(1, 1, 1); o.updateMatrix(); base.copy(o.matrix); }
+  function put(to, g, u, y, v, ry) { var m = new THREE.Matrix4().makeRotationY(ry || 0); m.setPosition(u, y, -v); to.add(g, m.premultiply(base)); }
+  function box(to, w, h, d, u, y, v) { put(to, new THREE.BoxGeometry(w, h, d), u, y + h / 2, v); }
+  function cyl(to, r1, r0, h, u, y, v, n) { put(to, new THREE.CylinderGeometry(r1, r0, h, n || 20), u, y + h / 2, v); }
+  function dome(to, r, k, u, y, v) { var g = new THREE.SphereGeometry(r, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1, k, 1); put(to, g, u, y, v); }
+  function pediment(w, h, d, u, y, v, ry) { // a gable: triangular prism, ridge along the portico's depth
+    var g = new THREE.CylinderGeometry(1, 1, 1, 3, 1); g.rotateY(Math.PI); g.rotateX(-Math.PI / 2); g.translate(0, 0.5, 0); g.scale(w / 1.732, h / 1.5, d); put(st, g, u, y, v, ry);
+  }
+  function footprint(p) { for (var i = 0; i < M.b.length; i++) { var r = ring(M.b[i][2]); if (r.length >= 6 && area2(r) && inRing(p[0], p[1], r)) return r; } return null; }
+  var i, k, s, R, GREY = lin('#c9c0ad'), PALE = lin('#ebe2cd'), GRANITE = lin('#8f6a5b'), YELLOW = lin('#dcb45e'), STRAW = lin('#e2c987'), SHADE = lin('#7d7364');
+
+  // St Isaac's: four porticoes, a ringed drum, the great dome, four bell towers
+  isaacRing = footprint(LMP.isaac); R = rectOf(isaacRing);
+  var long = R.h >= R.w; at(R.x, R.y, long ? R.t : R.t + Math.PI / 2); var W = Math.min(R.w, R.h) - 23, L = Math.max(R.w, R.h) - 23;
+  st.tint = GREY; box(st, W, 30, L, 0, 0, 0); box(st, W + 2, 1.6, L + 2, 0, 27, 0); box(st, W - 8, 3.5, L - 8, 0, 30, 0);
+  for (s = -1; s <= 1; s += 2) {
+    box(st, 11.5, 2.6, 42, s * (W / 2 + 5.75), 0, 0); box(st, 11.5, 4.4, 40, s * (W / 2 + 5.75), 19.6, 0); pediment(40, 7, 11.5, s * (W / 2 + 5.75), 24, 0, Math.PI / 2);
+    box(st, 42, 2.6, 11.5, 0, 0, s * (L / 2 + 5.75)); box(st, 40, 4.4, 11.5, 0, 19.6, s * (L / 2 + 5.75)); pediment(40, 7, 11.5, 0, 24, s * (L / 2 + 5.75), 0);
+    st.tint = SHADE; box(st, 0.4, 17, 38, s * (W / 2 + 0.1), 2.6, 0); box(st, 38, 17, 0.4, 0, 2.6, s * (L / 2 + 0.1)); st.tint = GRANITE; // the porch wall lies in deep shade behind the columns
+    for (i = 0; i < 8; i++) { var q = -17.5 + i * 5; cyl(st, 0.95, 1.1, 17, s * (W / 2 + 10.4), 2.6, q, 8); cyl(st, 0.95, 1.1, 17, s * (W / 2 + 5.2), 2.6, q, 8); cyl(st, 0.95, 1.1, 17, q, 2.6, s * (L / 2 + 10.4), 8); }
+    st.tint = GREY;
+    for (k = -1; k <= 1; k += 2) { box(st, 9, 12, 9, s * (W / 2 - 7), 30, k * (L / 2 - 9)); cyl(gd, 3.9, 3.9, 1, s * (W / 2 - 7), 42, k * (L / 2 - 9)); dome(gd, 3.9, 1.1, s * (W / 2 - 7), 43, k * (L / 2 - 9)); cyl(gd, 0.12, 0.5, 5, s * (W / 2 - 7), 47, k * (L / 2 - 9), 6); }
+  }
+  box(st, 31, 7, 31, 0, 33, 0); cyl(st, 11.2, 11.2, 17, 0, 40, 0, 32); st.tint = GRANITE; for (i = 0; i < 24; i++) { var a = i * Math.PI / 12; cyl(st, 0.7, 0.8, 13, Math.cos(a) * 14.2, 41, Math.sin(a) * 14.2, 6); } st.tint = GREY;
+  cyl(st, 15.4, 15.4, 1.6, 0, 54, 0, 32); cyl(st, 12.4, 12.4, 9, 0, 55.6, 0, 32); cyl(st, 13.4, 13.4, 1.2, 0, 64.4, 0, 32);
+  dome(gd, 12.9, 1.16, 0, 65.6, 0); cyl(gd, 2.7, 3.1, 8, 0, 80, 0, 12); dome(gd, 2.9, 1.1, 0, 88, 0); cyl(gd, 0.2, 0.9, 10.3, 0, 91.2, 0, 6);
+  LM_TOP.isaac = [R.x, R.y, 106];
+
+  // the Admiralty: gate tower, open colonnade, gilt cupola and needle
+  R = rectOf(footprint(LMP.admiralty)); var w2 = R.w >= R.h, at2 = w2 ? R.t : R.t + Math.PI / 2, dep = Math.min(R.w, R.h) / 2 - 12;
+  var nx = Math.sin(at2), ny = -Math.cos(at2); if (ny > 0) { nx = -nx; ny = -ny; } // the front faces the city, south of the river
+  at(R.x + nx * dep, R.y + ny * dep, at2); LM_TOP.admiralty = [R.x + nx * dep, R.y + ny * dep, 77];
+  st.tint = YELLOW; box(st, 28, 24, 28, 0, 0, 0); box(st, 12.5, 12, 12.5, 0, 24, 0); st.tint = SHADE; box(st, 8, 14, 28.6, 0, 0, 0); st.tint = PALE; box(st, 29.5, 1.6, 29.5, 0, 22.4, 0); box(st, 29, 0.9, 29, 0, 9, 0);
+  for (i = 0; i < 28; i++) { k = Math.floor(i / 7); var g7 = -9.1 + (i % 7) * 2.6, e = [[g7, -9.1], [9.1, g7], [-g7, 9.1], [-9.1, -g7]][k]; cyl(st, 0.55, 0.65, 11, e[0], 24, e[1], 6); }
+  box(st, 21, 1.8, 21, 0, 35, 0); st.tint = YELLOW; box(st, 11.5, 6.2, 11.5, 0, 36.8, 0); st.tint = PALE; box(st, 12.4, 0.8, 12.4, 0, 42.4, 0); dome(gd, 6.2, 0.95, 0, 43, 0); cyl(gd, 2.0, 2.4, 2.6, 0, 47.4, 0, 8); cyl(gd, 0.12, 1.7, 21.6, 0, 49.5, 0, 8); box(gd, 2.0, 1.1, 0.5, 0, 71.2, 0);
+
+  // the fortress cathedral: stepped west tower and the needle with its angel
+  R = rectOf(footprint2(LMP.peterpaul)); w2 = R.w >= R.h; at2 = w2 ? R.t : R.t + Math.PI / 2; var len = Math.max(R.w, R.h), dx = Math.cos(at2), dy = Math.sin(at2); if (dx > 0) { dx = -dx; dy = -dy; } // the tower is at the west end
+  at(R.x + dx * (len / 2 - 8), R.y + dy * (len / 2 - 8), at2); LM_TOP.peterpaul = [R.x + dx * (len / 2 - 8), R.y + dy * (len / 2 - 8), 127];
+  st.tint = STRAW; box(st, 19, 25, 25, 0, 0, 0); box(st, 13, 12, 13, 0, 26.2, 0); box(st, 10, 10, 10, 0, 39.3, 0); st.tint = PALE; box(st, 20, 1.2, 26, 0, 25, 0); box(st, 14.2, 1.1, 14.2, 0, 38.2, 0); box(st, 11, 1, 11, 0, 49.3, 0); st.tint = STRAW;
+  dome(gd, 5.6, 1.25, 0, 50.3, 0); cyl(gd, 2.3, 2.7, 8, 0, 56.6, 0, 8); dome(gd, 2.7, 0.9, 0, 64.6, 0); cyl(gd, 0.16, 1.7, 51, 0, 66.6, 0, 8); dome(gd, 0.9, 1, 0, 117.6, 0); box(gd, 2.6, 0.7, 0.5, 0, 119, 0); cyl(gd, 0.1, 0.25, 4.3, 0, 118.2, 0, 5);
+  at(R.x - dx * len * 0.27, R.y - dy * len * 0.27, at2); cyl(st, 4.2, 4.2, 9, 0, 18, 0, 8); dome(gd, 4.4, 1.05, 0, 27, 0); cyl(gd, 0.1, 0.9, 6, 0, 31, 0, 6);
+
+  lmStone = st.mesh(stoneMat()); lmGold = gd.mesh(goldMat());
+
   // the vanished Church of the Assumption on the Hay Market, drawn as a ghost
-  p = LMP.assumption;
+  var p = LMP.assumption;
   var gm = new THREE.MeshLambertMaterial({ color: 0xf2ead8, transparent: true, opacity: 0.55, depthWrite: false });
   var gg = new THREE.MeshLambertMaterial({ color: C.gold, transparent: true, opacity: 0.6, depthWrite: false });
   ghost = new THREE.Group();
@@ -517,12 +611,56 @@ function buildLandmarks() {
   });
   ghost.position.set(p[0], 0, -p[1]); ghost.rotation.y = 0.62; scene.add(ghost);
 }
+// the cathedral stands inside the fortress ring, so take the smallest footprint around the point
+function footprint2(p) {
+  var best = null, ba = 1e12;
+  M.b.forEach(function (b) { var r = ring(b[2]); if (r.length < 6 || !inRing(p[0], p[1], r)) return; var a = Math.abs(area2(r)); if (a < ba) { ba = a; best = r; } });
+  return best;
+}
 
+// ---------- trees ----------
+// Only in the gardens the 1868 plan confirms. Which tree stands where is invented.
+function buildTrees() {
+  var budget = PHONE ? 1500 : 4500, polys = M.parks.map(function (p) { return p.map(ring); }).filter(function (p) { return p[0].length >= 6; }), total = 0;
+  polys.forEach(function (p) { p.a = Math.abs(area2(p[0])); for (var i = 1; i < p.length; i++) p.a -= Math.abs(area2(p[i])); total += p.a; });
+  // building footprints on a coarse grid, so no tree grows through a roof
+  var cell = 60, grid = {};
+  M.b.forEach(function (b) {
+    var r = ring(b[2]), x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (var i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); y0 = Math.min(y0, r[i + 1]); y1 = Math.max(y1, r[i + 1]); }
+    if ((x1 - x0) * (y1 - y0) > 150000) return; // the fortress ring encloses its own gardens
+    for (var gx = Math.floor((x0 - 4) / cell); gx <= Math.floor((x1 + 4) / cell); gx++) for (var gy = Math.floor((y0 - 4) / cell); gy <= Math.floor((y1 + 4) / cell); gy++) (grid[gx + ',' + gy] = grid[gx + ',' + gy] || []).push(r);
+  });
+  function built(x, y) { var l = grid[Math.floor(x / cell) + ',' + Math.floor(y / cell)]; if (!l) return false; for (var i = 0; i < l.length; i++) if (inRing(x, y, l[i]) || inRing(x + 3.5, y, l[i]) || inRing(x - 3.5, y, l[i]) || inRing(x, y + 3.5, l[i]) || inRing(x, y - 3.5, l[i])) return true; return false; }
+  var step = Math.sqrt(total / budget) * 0.98, spots = [], seed = 0;
+  polys.forEach(function (p) {
+    var r = p[0], x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, i;
+    for (i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); y0 = Math.min(y0, r[i + 1]); y1 = Math.max(y1, r[i + 1]); }
+    // long thin strips are avenues: a closer grid, or most of it would miss them
+    var s = p.a / Math.max(x1 - x0, y1 - y0) < 26 ? Math.min(step, 8) : step;
+    for (var y = y0 + s / 2; y < y1; y += s) for (var x = x0 + s / 2; x < x1; x += s) {
+      seed++; var X = x + (hash(seed) - 0.5) * s * 0.8, Y = y + (hash(seed + 0.37) - 0.5) * s * 0.8;
+      if (!inRing(X, Y, r) || built(X, Y)) continue;
+      for (i = 1; i < p.length; i++) if (inRing(X, Y, p[i])) break; if (i < p.length) continue;
+      spots.push([X, Y, hash(seed + 0.71)]);
+    }
+  });
+  var crown = new THREE.IcosahedronGeometry(1, PHONE ? 0 : 1), q = crown.attributes.position, i;
+  for (i = 0; i < q.count; i++) { var k = 0.86 + 0.3 * hash(Math.round(q.getX(i) * 50) * 3.1 + Math.round(q.getY(i) * 50) * 7.7 + Math.round(q.getZ(i) * 50)); q.setXYZ(i, q.getX(i) * k, q.getY(i) * k, q.getZ(i) * k); }
+  crown.computeVertexNormals();
+  var mat = patch(new THREE.MeshLambertMaterial({ color: 0xffffff }), {
+    vpars: 'varying float vTone, vUp; uniform float uTime, uGust;',
+    vbegin: 'float tid = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.71; vTone = fract(sin(tid) * 43.7); vUp = position.y; transformed.x += (sin(uTime * 1.7 + tid) * 0.05 + sin(uTime * 4.1 + tid * 1.9) * 0.03) * uGust * (1.0 + position.y);',
+    pars: 'varying float vTone, vUp;',
+    color: 'vec4 tn = texture2D(uNoise, (vWp.xz + vWp.y) / 6.5); diffuseColor.rgb = mix(lin(vec3(0.335, 0.385, 0.225)), lin(vec3(0.53, 0.53, 0.31)), vTone * 0.75 + tn.r * 0.35) * (0.72 + 0.5 * tn.g) * mix(1.0, 0.7, uWet); ao = 0.42 + 0.58 * smoothstep(-0.9, 0.7, vUp);' });
+  treeMesh = instanced(crown, mat, spots, function (t, o, i) { var r = 2.6 + t[2] * 2.3, h = r * (1.05 + 0.5 * hash(i)); o.position.set(t[0], h * 0.95 + 1.6, -t[1]); o.rotation.y = t[2] * 40; o.scale.set(r, h, r); });
+  treeMesh.children.forEach(function (m) { m.castShadow = !PHONE; m.receiveShadow = true; });
+}
 
 // ---------- hooks for the app ----------
 function buildCity() {
   U.uNoise.value = noiseTexture(); U.uCobble.value = cobbleTexture();
-  buildBuildings(); var waterGeo = buildGround(); bakeCity(waterGeo); buildChimneys();
+  buildLandmarks(); buildBuildings(); var waterGeo = buildGround(); bakeCity(waterGeo); buildChimneys(); buildTrees();
 }
 // today's buildings step aside while the 1868 plan is on; the baked shade under them goes too
 function cityLayers(on) {
@@ -531,6 +669,7 @@ function cityLayers(on) {
 var litShare = [[-2, 0], [-4, 0.10], [-6.5, 0.24], [-9, 0.24]];
 function cityLight(st, k, dir) {
   U.uSunW.value.copy(dir); U.uSunC.value.copy(k.sun);
+  U.uShine.value = Math.max(0, Math.min(1, (st.el + 1) / 4));
   U.uGlint.value = Math.max(0, Math.min(1, (st.el + 3) / 4)) * Math.max(0.25, Math.min(1, (22 - st.el) / 14));
   var e = st.el, s = 0;
   for (var i = 1; i < litShare.length; i++) if (e <= litShare[i][0]) s = litShare[i][1]; else { var a = litShare[i - 1], b = litShare[i]; if (e < a[0]) s = a[1] + (b[1] - a[1]) * (e - a[0]) / (b[0] - a[0]); break; }

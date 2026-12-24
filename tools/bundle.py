@@ -30,9 +30,17 @@ def polys(ps):
     return [[ring(r) for r in p] for p in ps]
 
 
+# only the green that Musnitsky's 1868 plan confirms (see tools/parks_1868.py)
+verdicts = json.load(open(os.path.join(os.path.dirname(sys.argv[1]), 'parks_1868.json'), encoding='utf-8'))['verdicts']
+
+
+def parks(kind):
+    return polys([p for i, p in enumerate(mp['parks']) if verdicts.get(str(i), {}).get('kind') == kind])
+
+
 packed = {
     'origin': mp['origin'], 'k': mp['k'], 'ext': mp['ext'],
-    'land': polys(mp['land']), 'water': polys(mp['water']), 'parks': polys(mp['parks']),
+    'land': polys(mp['land']), 'water': polys(mp['water']), 'parks': parks('garden'), 'mead': parks('meadow'),
     'br': polys(mp['br']),
     'b': [[b['l'], b['k'], ring(b['o'])] + [ring(h) for h in b['h']] for b in mp['b']],
     's': [[s['r'], ring(s['c'])] for s in mp['s']],

@@ -6,5 +6,6 @@
 !src/
 !data/map.json
 !data/story.built.json
+!data/parks_1868.json
 !deploy/
 !assets/plan-1868.jpg
