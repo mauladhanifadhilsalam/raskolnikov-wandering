@@ -11,6 +11,8 @@ Open `index.html` in a browser. It is a single file. It needs a network connecti
 - **53 scenes over about 14 days, plus the Epilogue.** Each scene has its Part and chapter, an approximate clock time, a place, a summary, and one quotation from Constance Garnett's 1914 translation. Every quotation is machine-checked word for word against the Project Gutenberg text.
 - **Routes along real streets.** Walks between scenes are routed over an OpenStreetMap street graph. Waypoints snap onto the nearest street segment, and the build removes out-and-back hops and rounds the corners. Solid lines mean the text gives or forces the streets; dashed lines are routes I inferred.
 - **A sky for each scene.** Lighting is computed for 59.93° N on the scene's date, in local mean time. "Early July" in the novel is Old Style, which is the second half of July by our calendar.
+- **The novel's own weather.** Twelve scenes have heat haze, storm, wind or mist because the text gives it to them, and the card quotes the sentence. The rest keep a plain sky.
+- **A painted model of the city:** pitched iron roofs, facades, cobbles, moving water, trees, and windows that light up after dusk. Every texture is computed in the browser at load; there are no image files behind it. See [what is invented](#what-is-invented).
 - **Svidrigailov's last night** as an optional second track.
 - **A confidence chip on every place:** *textual* (named in the novel), *traditional* (an initial such as "K—— Bridge" that local tradition has resolved), or *conjectural* (my own guess, with the reasoning given).
 - **Measurements that test the text,** for example the famous "seven hundred and thirty" paces from the garret to the pawnbroker's.
@@ -19,6 +21,8 @@ Open `index.html` in a browser. It is a single file. It needs a network connecti
 
 On a first visit a short introduction plays (skip it any time, or press Esc); **About this map → Replay the introduction** brings it back. Controls: drag to pan, right-drag or two fingers to rotate, scroll or pinch to zoom. ←/→ step through scenes, space plays. At 1× each scene stays on screen about as long as it takes to read its card (roughly 190 words a minute), and the walk is stretched to match; ½× and 2× are on the speed button. Links like `index.html#e13` or `#day-9` open a given scene or day.
 
+On a slow device the page lowers its own quality in three steps: resolution first, then half the trees and chimneys, then cast shadows. `index.html?q=high` turns that off. With the system's reduced-motion setting on, there is no falling rain, lightning or moving water.
+
 ## What is not certain
 
 This map takes a position on several open questions, and you should know where.
@@ -26,8 +30,24 @@ This map takes a position on several open questions, and you should know where.
 - **Most addresses are traditions, not facts.** Dostoevsky hides places behind initials. Only the garret (Grazhdanskaya 19 / Stolyarny 5) and the pawnbroker's (Srednyaya Podyacheskaya 15 / Canal 104) have strong traditions, and both are still argued over. The police office has two rival traditions: Canal 67 (used here) and Sadovaya 28. Kozel's house, the tavern, Porfiry's "grey house", Potchinkov's and Svidrigailov's watch-tower have no agreed site. Their pins are guesses and are marked as such.
 - **The chronology is a reconstruction.** The novel never numbers its days. The count here follows the text's own cues: "the last four days" of fever, then "two or three days" of fog in Part VI. Katerina Ivanovna's funeral, Porfiry's third visit and Svidrigailov's last night fall on a single day. Other reconstructions come out a day shorter or longer.
 - **The "fever band" under the timeline is interpretation,** not data.
-- **The base map is today's city.** Building footprints are present-day OSM, capped at six storeys. Bridges that did not exist in 1865 (Palace, Trinity, Birzhevoy, Betancourt) are removed, and the router avoids them. Nothing else is back-dated.
+- **The base map is today's city.** Building footprints are present-day OSM, capped at six storeys. Bridges that did not exist in 1865 (Palace, Trinity, Birzhevoy, Betancourt) are removed, and the router avoids them. The greenery is cut back to what the 1868 plan shows. Buildings, streets and shoreline are not back-dated.
 - **The 730 paces do not fit.** The text sends him "towards K. bridge". That route is about 1.1 km, and even the shortest street route today is about 0.7 km. At an ordinary 0.71 m pace, 730 paces is about 520 m.
+
+### What is invented
+
+The city is drawn as a painted model, and paint can make a guess look like a fact.
+
+| Part | Basis |
+|---|---|
+| Building positions and outlines, water, streets | Real, but today's (OpenStreetMap) |
+| Sun position and light | Computed for the scene's date and hour |
+| Weather | Twelve scenes, each from a sentence in the novel, machine-checked like the other quotations. The "fog" that opens Part VI (a figure of speech) and the full moon of Part III (a dream) are left out on purpose. |
+| Greenery | Today's patches, each one over 2,000 m² compared by eye with the 1868 plan: 70 of 151 kept, plus three pond islands. Verdicts and reasons are in `data/parks_1868.json`. |
+| Trees | Only in confirmed gardens; the position of each tree is invented |
+| St Isaac's, Admiralty, fortress cathedral | Published overall heights on real footprints; the tiers and column counts between are drawn by eye |
+| Facade colours, windows, gates, chimneys, roof shapes, paving | Invented |
+| Which windows are lit | Arbitrary; how many follows the hour |
+| The burning attic window of II.6 | The novel doesn't say which house; this one is my choice |
 
 ### Checked against a printed edition
 
@@ -63,7 +83,8 @@ tools/fetch_osm.py    OSM API tiles + full water relations  -> cache/osm_raw, ca
 tools/text.py         Gutenberg #2554 split into 41 chapters -> cache/chapters.json
 tools/build_map.py    land/water/parks/bridges/buildings + walking graph -> data/map.json
 tools/build_story.py  checks quotes, routes every walk, measures them -> data/story.built.json
-tools/bundle.py       packs everything into src/app.html -> index.html (+ csp.txt for the container)
+tools/parks_1868.py   cuts today's green patches out of the 1868 plan for review, tallies data/parks_1868.json
+tools/bundle.py       packs data, src/world.js and src/app.html -> index.html (+ csp.txt for the container)
 tools/georef_plan.py  warps the 1868 plan onto the map extent -> assets/plan-1868.jpg
 ```
 
@@ -79,9 +100,15 @@ python3 -I tools/georef_plan.py cache/plan-3840.jpg data/plan_gcp.json data/map.
 
 `data/plan_gcp.json` holds 22 hand-picked seed points. The script then matches about 150 patches of the plan's streets and water against OpenStreetMap, fits a cubic warp, and prints its leave-one-out error.
 
-Run `tools/build.sh` for the whole pipeline. The first run downloads about 120 MB of OSM data into `./cache`. Use `tools/build.sh --bundle` to re-pack after editing only `src/app.html`.
+Run `tools/build.sh` for the whole pipeline. The first run downloads about 120 MB of OSM data into `./cache`. Use `tools/build.sh --bundle` to re-pack after editing only `src/`. `src/app.html` holds the page and its behaviour, `src/world.js` the city: ground, water, buildings, trees, landmarks and weather.
 
 The scenes, places and quotations live in `data/story.json`. If you change a quotation that does not occur verbatim in Garnett, `build_story.py` reports it.
+
+To change only wording, use `--quotes-only`. It checks every quotation and copies the text across without re-routing, so today's OpenStreetMap edits can't move the walks:
+
+```bash
+python3 tools/build_story.py --quotes-only data/story.json cache/chapters.json data/story.built.json cache/ru_chapters.json
+```
 
 ## Deploy to Cloud Run
 
@@ -118,7 +145,7 @@ What the container does:
 
 - **Port:** listens on `$PORT`, which Cloud Run sets. The default is 8080.
 - **Endpoints:** serves `/` (and `/index.html`), `/assets/plan-1868.jpg` (cached for a week) and `/healthz`. Everything else returns 404, so the data files and build tools are never exposed.
-- **Compression:** sends the page pre-gzipped, about 290 KB instead of 1.4 MB, with `Cache-Control: no-cache` and an ETag, so repeat visits get a `304`.
+- **Compression:** sends the page pre-gzipped, about 270 KB instead of 0.8 MB, with `Cache-Control: no-cache` and an ETag, so repeat visits get a `304`.
 - **Security headers:** a Content-Security-Policy that pins the page's one inline script by its SHA-256 hash and allows only jsDelivr (three.js) and Google Fonts. It also sets `nosniff`, a referrer policy, a permissions policy and HSTS.
 - **Base images:** pulled through `mirror.gcr.io`, Google's cache of Docker Hub, to avoid Docker Hub's anonymous pull limits.
 

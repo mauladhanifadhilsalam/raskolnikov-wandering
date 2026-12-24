@@ -416,10 +416,21 @@ body.intro-on .mast .readout, body.intro-on #panel, body.intro-on #tools, body.i
 
       <h3>Where the map is uncertain</h3>
       <ul>
-        <li>The base map is today's OpenStreetMap: present-day building footprints, capped at six storeys to suggest the 1860s skyline. Bridges built after 1865 (Palace, Trinity, Birzhevoy, Betancourt) are removed and the routing avoids them.</li>
+        <li>The base map is today's OpenStreetMap: present-day building footprints, capped at six storeys to suggest the 1860s skyline. Bridges built after 1865 (Palace, Trinity, Birzhevoy, Betancourt) are removed and the routing avoids them. The greenery is cut back to what the 1868 plan shows. The buildings, streets and shoreline are not back-dated.</li>
         <li>The garret (Grazhdanskaya 19 / Stolyarny 5) and the pawnbroker's flat (Srednyaya Podyacheskaya 15 / Canal 104) are traditional but still argued over. The police office has two traditions: Canal 67, used here, and Sadovaya 28.</li>
         <li>Kozel's house, the tavern, Porfiry's "grey house", Potchinkov's, Bakaleyev's house number and Svidrigailov's watch-tower have no agreed address.</li>
         <li><b>The 730 paces.</b> At an ordinary 0.71 m pace, 730 paces is about 520 m. The text sends him "towards K. bridge", and that route measures about 1.1 km. Even the shortest street route today is about 0.7 km. Either Raskolnikov took enormous strides, or the number is a novelist's exactness, not a surveyor's.</li>
+      </ul>
+
+      <h3>What is invented</h3>
+      <p>The city is drawn as a painted model, and paint can make a guess look like a fact. This is what stands behind each part of it.</p>
+      <ul>
+        <li><b>Real:</b> where each building stands and its outline (today's), the water, the streets, and the position of the sun in every scene.</li>
+        <li><b>Invented:</b> every facade colour, window, gate, chimney and roof shape, and the paving. They follow the general look of the period, not records of these houses. Which windows are lit is arbitrary; only how many are lit follows the hour.</li>
+        <li><b>Greenery, checked by eye.</b> Today's map has 2,107 green patches here. I compared the 151 larger than 2,000 m² with the 1868 plan and kept 70: 52 as gardens, 18 as open grass. Smaller patches are left out, apart from three islands in the Yusupov Garden pond. So the Field of Mars, Admiralty Square and the Semyonovsky parade ground are bare, as the plan shows them. Trees stand only in the gardens, but the position of each tree is invented.</li>
+        <li><b>Landmarks.</b> The overall heights of St Isaac's (101.5 m), the fortress cathedral (122.5 m) and the Admiralty (72.5 m) are published figures. The tiers and column counts between ground and top are drawn by eye. The Church of the Assumption on the Hay Market is drawn as a ghost because it no longer exists.</li>
+        <li><b>Weather, from the text only.</b> Twelve scenes have weather because the novel gives it to them, and the card quotes the sentence. Every other scene gets a plain sky for its date and hour. Two tempting ones are left out: the "fog" that opens Part VI is a figure of speech, and the full moon of Part III is in his dream.</li>
+        <li><b>One window.</b> In Part II, ch. 6 he sees "one distant attic window on the left bank, flashing as though on fire". The novel does not say which. The house here is my choice.</li>
       </ul>
 
       <h3>The 1868 plan</h3>
@@ -460,7 +471,8 @@ body.intro-on .mast .readout, body.intro-on #panel, body.intro-on #tools, body.i
         <li>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL.</li>
         <li>1868 plan: M. I. Musnitsky, <i>План С. Петербурга</i> (St Petersburg: A. Ilyin, 1868), public domain, via <a href="https://commons.wikimedia.org/wiki/File:Plan_of_Saint-Petersburg_by_Musnitsky,_1868.jpg" target="_blank" rel="noopener">Wikimedia Commons</a>.</li>
         <li>Address traditions: <a href="https://peterburg2.ru/articles/marshrut-po-peterburgu-adresa-geroev-romana-prestuplenie-i-nakazanie-231759.html" target="_blank" rel="noopener">peterburg2.ru</a>, <a href="https://www.vokrugsveta.ru/articles/mesto-prestupleniya-i-nakazaniya-izmenit-nelzya-gde-snimali-novyi-serial-po-romanu-fedora-dostoevskogo-id5955567/" target="_blank" rel="noopener">Vokrug Sveta</a>, and the KudaGo Dostoevsky list. All are popular guides; none is a critical edition.</li>
-        <li>Rendering: three.js r147.</li>
+        <li>Landmark heights: <a href="https://en.wikipedia.org/wiki/Saint_Isaac%27s_Cathedral" target="_blank" rel="noopener">St Isaac's</a>, <a href="https://www.aviewoncities.com/st-petersburg/peter-and-paul-cathedral" target="_blank" rel="noopener">fortress cathedral</a>, <a href="https://www.sputnik8.com/ru/st-petersburg/sights/admiralteystvo/info" target="_blank" rel="noopener">Admiralty</a>. Reference and travel sites, not surveys.</li>
+        <li>Rendering: three.js r147. Every texture is computed in the browser when the page loads; there are no image files behind the city.</li>
       </ul>
 
       <h3>Credits</h3>
@@ -552,6 +564,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PHONE ? 1.5 : 2));
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.shadowMap.enabled = !PHONE;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false; // redrawn only when the light, the view or the walker moves: see placeSun()
 var scene = new THREE.Scene();
 var fog = new THREE.Fog(0xd8cfa8, 1500, 6000);
 scene.fog = fog;
@@ -1253,6 +1266,14 @@ function buildCity() {
 function cityLayers(on) {
   [bldMesh, chimneyMesh, treeMesh].forEach(function (m) { if (m) m.visible = on; }); U.uBake.value = on ? 1 : 0;
 }
+// for slow devices: every other tree and chimney, and neither casts a shadow
+function thinCity() {
+  [chimneyMesh, treeMesh].forEach(function (g) { g.children.forEach(function (m) {
+    var a = m.instanceMatrix.array, n = Math.ceil(m.count / 2);
+    for (var i = 1; i < n; i++) a.copyWithin(i * 16, i * 32, i * 32 + 16);
+    m.count = n; m.castShadow = false; m.instanceMatrix.needsUpdate = true;
+  }); });
+}
 
 // ---------- weather ----------
 // A scene has weather only where the novel gives it some; its "air" field in data/story.json holds the
@@ -1320,11 +1341,11 @@ function cityLight(st, k, dir) {
   U.uLit.value = a.lit; U.uWet.value = a.wet; U.uMist.value = a.mist; U.uGust.value = a.gust; U.uChop.value = a.chop;
   U.uAttic.value.set(ATTIC.x, -ATTIC.y, 7, a.attic);
   U.uWater.value.copy(WATER_PLAIN).lerp(WATER_BLUE, a.blue);
-  if (atticFlare) { atticFlare.visible = a.attic > 0.02; atticFlare.material.opacity = a.attic; }
+  if (atticFlare) { atticFlare.visible = a.attic > 0.02 && bldMesh.visible; atticFlare.material.opacity = a.attic; }
 }
 function cityFrame(now, camD, dt) {
   if (!REDUCED) U.uTime.value = now / 1000 % 10000;
-  U.uCamD.value = camD;
+  U.uCamD.value = camD; atticFlare.visible = airNow.attic > 0.02 && bldMesh.visible;
   rainMesh.visible = airNow.rain > 0.02 && !REDUCED;
   if (rainMesh.visible) {
     var u = rainMesh.material.uniforms; camera.getWorldDirection(viewDir);
@@ -1465,6 +1486,7 @@ function setLight(st, k) {
   document.body.classList.toggle('night', night);
   labelsNight = night;
   cityLight(st, k, sd);
+  renderer.shadowMap.needsUpdate = true;
 }
 var sunDir = new THREE.Vector3(0.3, 0.8, 0.4), labelsNight = false;
 var skyFrom = null, skyTo = null, skyT = 1;
@@ -1686,11 +1708,14 @@ function markTimeline() {
 }
 
 // ---------- route display ----------
-var matCur = mkLineMat(C.blood, 4.5, false, 1), matCurDash = mkLineMat(C.blood, 4.5, true, 1);
+// the current walk is a red line on a paper-coloured casing, like a road on a printed map: the red iron roofs would swallow it otherwise
+var BLOOD = C.blood.clone().convertSRGBToLinear(), SLATE = C.slate.clone().convertSRGBToLinear();
+var matCur = mkLineMat(BLOOD, 4.5, false, 1), matCurDash = mkLineMat(BLOOD, 4.5, true, 1);
+var matCase = mkLineMat(lin('#f3e6c4'), 8.5, false, 1), caseLine = null;
 var matDay = mkLineMat(C.ink, 2.4, false, 0.55), matDayDash = mkLineMat(C.ink, 2.4, true, 0.55);
 var matAll = mkLineMat(C.ink, 1.5, false, 0.22), matAllDash = mkLineMat(C.ink, 1.5, true, 0.22);
-var matS = mkLineMat(C.slate, 3.2, true, 0.95), matSFaint = mkLineMat(C.slate, 2, true, 0.4);
-matCur.depthTest = false; matCurDash.depthTest = false; matS.depthTest = false;
+var matS = mkLineMat(SLATE, 4, true, 1), matSFaint = mkLineMat(C.slate, 2, true, 0.4);
+matCur.depthTest = false; matCurDash.depthTest = false; matS.depthTest = false; matCase.depthTest = false;
 function styleRoutes() {
   var cd = dayOf(cur).d;
   EV.forEach(function (e) {
@@ -1706,6 +1731,10 @@ function styleRoutes() {
     o.line.renderOrder = e === cur ? 6 : 2;
     fullTrail(o);
   });
+  // the casing borrows the current walk's geometry, so it grows with the walker
+  var now = routeObjs[cur.id];
+  if (now && !caseLine) { caseLine = new THREE.Line2(now.line.geometry, matCase); caseLine.renderOrder = 4; caseLine.frustumCulled = false; scene.add(caseLine); }
+  if (caseLine) { caseLine.visible = !!now && now.line.visible; if (now) caseLine.geometry = now.line.geometry; }
 }
 
 // ---------- camera flights ----------
@@ -1895,7 +1924,7 @@ function toast(msg, ms) {
 }
 function setPlan(on) {
   planOn = on; $('t-plan').setAttribute('aria-pressed', on); $('plan-op').hidden = !on;
-  planMesh.visible = on; cityLayers(!on);
+  planMesh.visible = on; cityLayers(!on); renderer.shadowMap.needsUpdate = true;
   chromeCache = null;
 }
 $('t-plan').onclick = function () {
@@ -2199,7 +2228,7 @@ window.addEventListener('resize', function () { chromeCache = null; resize(); })
 var last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
-  var dt = Math.min(0.1, (now - last) / 1000); last = now;
+  var dt = Math.min(0.1, (now - last) / 1000); watchSpeed(now - last); last = now;
   if (intro) introFrame(now);
   if (flight) {
     var t = Math.min(1, (now - flight.t0) / flight.dur), k = ease(t);
@@ -2231,10 +2260,8 @@ function frame(now) {
   if (playing) $('prog-i').style.width = (Math.min(1, (now - scene0) / sceneDur) * 100).toFixed(2) + '%';
   var pulse = 1 + Math.sin(now / 380) * 0.08;
   if (cur && locMeshes[cur.loc]) locMeshes[cur.loc].userData.ring.scale.setScalar(pulse);
-  // shadows follow the view
-  sun.target.position.copy(controls.target);
-  sun.position.copy(controls.target).addScaledVector(sunDir, 2000);
-  var ext = Math.min(1400, Math.max(500, camD * 0.9)); sc_set(ext);
+  sc_set(Math.min(1400, Math.max(500, camD * 0.9))); placeSun();
+  if (walk) renderer.shadowMap.needsUpdate = true;
   fog.near = (camD * 0.85 + 300) * airNow.near; fog.far = (camD * 2.3 + 1800) * airNow.far;
   sky.position.copy(camera.position);
   cityFrame(now, camD, dt);
@@ -2243,7 +2270,36 @@ function frame(now) {
   updateLabels();
 }
 var lastExt = 0;
-function sc_set(e) { if (Math.abs(e - lastExt) < 60) return; lastExt = e; sc.left = -e; sc.right = e; sc.top = e; sc.bottom = -e; sc.updateProjectionMatrix(); }
+function sc_set(e) { if (Math.abs(e - lastExt) < 60) return; lastExt = e; sc.left = -e; sc.right = e; sc.top = e; sc.bottom = -e; sc.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = true; }
+// shadows follow the view in whole shadow-map pixels, so their edges don't crawl as you pan
+var sunR = new THREE.Vector3(), sunUp = new THREE.Vector3(), sunAt = new THREE.Vector3();
+function placeSun() {
+  var px = 2 * lastExt / sun.shadow.mapSize.x, t = controls.target;
+  sunR.set(sunDir.z, 0, -sunDir.x).normalize(); sunUp.copy(sunDir).cross(sunR);
+  var a = t.dot(sunR), b = t.dot(sunUp);
+  sunAt.copy(t).addScaledVector(sunR, Math.round(a / px) * px - a).addScaledVector(sunUp, Math.round(b / px) * px - b);
+  if (sunAt.distanceToSquared(sun.target.position) > 0.01) { sun.target.position.copy(sunAt); renderer.shadowMap.needsUpdate = true; }
+  sun.position.copy(sunAt).addScaledVector(sunDir, 2000);
+}
+
+// ---------- quality ----------
+// If the page runs below about 24 frames a second, give something up, one step at a time, least
+// visible first. It never steps back up, so it can't flicker between two looks. ?q=high turns it off.
+var quality = 0, times = [], settle = 0, HIGH = /[?&]q=high\b/.test(location.search);
+var STEPS = [
+  function () { renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1)); resize(); },
+  function () { sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } thinCity(); },
+  function () { sun.castShadow = false; U.uDirectAo.value = 0.75; } // the baked shade takes over, as on phones
+];
+function watchSpeed(ms) {
+  if (HIGH || quality >= STEPS.length) return;
+  if (document.hidden || ms > 3000) { times.length = 0; return; } // a tab coming back, not a slow frame
+  settle += ms; if (settle < 2500) return; // shaders compile in the first frames after a change
+  times.push(ms); if (times.length < 45 && (times.length < 7 || settle < 5500)) return;
+  times.sort(function (a, b) { return a - b; });
+  if (times[times.length >> 1] > 42) { STEPS[quality++](); settle = 0; renderer.shadowMap.needsUpdate = true; document.documentElement.dataset.quality = quality; }
+  times.length = 0; settle = Math.min(settle, 2500);
+}
 
 // ---------- boot ----------
 function boot(state) {

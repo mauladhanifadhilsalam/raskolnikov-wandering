@@ -666,6 +666,14 @@ function buildCity() {
 function cityLayers(on) {
   [bldMesh, chimneyMesh, treeMesh].forEach(function (m) { if (m) m.visible = on; }); U.uBake.value = on ? 1 : 0;
 }
+// for slow devices: every other tree and chimney, and neither casts a shadow
+function thinCity() {
+  [chimneyMesh, treeMesh].forEach(function (g) { g.children.forEach(function (m) {
+    var a = m.instanceMatrix.array, n = Math.ceil(m.count / 2);
+    for (var i = 1; i < n; i++) a.copyWithin(i * 16, i * 32, i * 32 + 16);
+    m.count = n; m.castShadow = false; m.instanceMatrix.needsUpdate = true;
+  }); });
+}
 
 // ---------- weather ----------
 // A scene has weather only where the novel gives it some; its "air" field in data/story.json holds the
@@ -733,11 +741,11 @@ function cityLight(st, k, dir) {
   U.uLit.value = a.lit; U.uWet.value = a.wet; U.uMist.value = a.mist; U.uGust.value = a.gust; U.uChop.value = a.chop;
   U.uAttic.value.set(ATTIC.x, -ATTIC.y, 7, a.attic);
   U.uWater.value.copy(WATER_PLAIN).lerp(WATER_BLUE, a.blue);
-  if (atticFlare) { atticFlare.visible = a.attic > 0.02; atticFlare.material.opacity = a.attic; }
+  if (atticFlare) { atticFlare.visible = a.attic > 0.02 && bldMesh.visible; atticFlare.material.opacity = a.attic; }
 }
 function cityFrame(now, camD, dt) {
   if (!REDUCED) U.uTime.value = now / 1000 % 10000;
-  U.uCamD.value = camD;
+  U.uCamD.value = camD; atticFlare.visible = airNow.attic > 0.02 && bldMesh.visible;
   rainMesh.visible = airNow.rain > 0.02 && !REDUCED;
   if (rainMesh.visible) {
     var u = rainMesh.material.uniforms; camera.getWorldDirection(viewDir);
