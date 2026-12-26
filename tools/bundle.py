@@ -9,6 +9,10 @@ import sys, json, os, re, hashlib, base64
 mp = json.load(open(sys.argv[1]))
 st = json.load(open(sys.argv[2]))
 tpl = open(sys.argv[3], encoding='utf-8').read()
+# the city's geometry and shaders live in src/world.js; inlining them keeps one script to pin in the CSP
+world = open(os.path.join(os.path.dirname(sys.argv[3]), 'world.js'), encoding='utf-8').read()
+assert '/*__WORLD__*/' in tpl and '</script' not in world
+tpl = tpl.replace('/*__WORLD__*/', world)
 out_dir = sys.argv[4]
 
 
@@ -26,9 +30,17 @@ def polys(ps):
     return [[ring(r) for r in p] for p in ps]
 
 
+# only the green that Musnitsky's 1868 plan confirms (see tools/parks_1868.py)
+verdicts = json.load(open(os.path.join(os.path.dirname(sys.argv[1]), 'parks_1868.json'), encoding='utf-8'))['verdicts']
+
+
+def parks(kind):
+    return polys([p for i, p in enumerate(mp['parks']) if verdicts.get(str(i), {}).get('kind') == kind])
+
+
 packed = {
     'origin': mp['origin'], 'k': mp['k'], 'ext': mp['ext'],
-    'land': polys(mp['land']), 'water': polys(mp['water']), 'parks': polys(mp['parks']),
+    'land': polys(mp['land']), 'water': polys(mp['water']), 'parks': parks('garden'), 'mead': parks('meadow'),
     'br': polys(mp['br']),
     'b': [[b['l'], b['k'], ring(b['o'])] + [ring(h) for h in b['h']] for b in mp['b']],
     's': [[s['r'], ring(s['c'])] for s in mp['s']],

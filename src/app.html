@@ -1,4 +1,5 @@
 <title>Raskolnikov Wandering</title>
+<meta name="claude:search" content="An interactive 3D map of St Petersburg in July 1865 that follows Raskolnikov through Crime and Punishment, scene by scene. Step or play through 53 scenes on a fourteen-day timeline, with walking routes, quotations in English and Russian, period light and weather, and an 1868 city plan to lay over the model. Looks like a painted architectural model in ochre and iron red. Also: Dostoevsky literary map, story map, book walking tour.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -43,7 +44,9 @@ body { background: var(--paper); color: var(--ink); font-family: var(--body); fo
 .mast { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 14px); left: var(--gutter-l); max-width: min(520px, calc(100% - var(--panel-w) - 64px)); pointer-events: none; }
 .mast h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(26px, 3.2vw, 40px); line-height: 1.02; letter-spacing: -0.01em; text-wrap: balance; color: var(--ink); text-shadow: 0 1px 0 rgba(236,223,184,.7), 0 0 18px rgba(236,223,184,.85); }
 .mast h1 i { font-style: italic; color: var(--blood); }
-.mast .ru { font-family: var(--body); font-style: italic; font-size: 13.5px; color: var(--ink-2); margin-top: 4px; text-shadow: 0 0 10px rgba(236,223,184,.9); }
+.mast .ru { font-family: var(--body); font-style: italic; font-size: 13.5px; line-height: 1.35; color: var(--ink-2); margin-top: 6px; width: fit-content; padding: 2px 8px 3px; background: var(--paper-glass); border-radius: 2px; }
+body.night .mast h1 { color: #efe3c0; text-shadow: 0 0 3px rgba(20,22,34,.8), 0 0 18px rgba(20,22,34,.9); }
+body.night .mast h1 i { color: #e8806a; }
 .readout { margin-top: 10px; display: inline-flex; flex-wrap: wrap; gap: 0; font-family: var(--mono); font-size: 12px; letter-spacing: .02em; color: var(--ink); background: var(--paper-glass); border: 1px solid var(--rule); border-radius: 2px; pointer-events: auto; }
 .readout span { padding: 4px 9px; border-right: 1px solid var(--rule); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .readout span:last-child { border-right: 0; }
@@ -404,15 +407,26 @@ body.intro-on .mast .readout, body.intro-on #panel, body.intro-on #tools, body.i
       <ul>
         <li>The action covers about fourteen days. The novel has no day numbers, so I count from its own cues. Razumikhin says he has been ill "for the last four days". Part VI begins with "two or three days" of fog. Katerina Ivanovna's funeral, Porfiry's last visit and Svidrigailov's last night all fall on one day. Other reconstructions come out a day shorter or longer.</li>
         <li>"Early in July" is Old Style. Russia used the Julian calendar, so by ours it is the second half of July. The sky in each scene is computed for that date at 59.93° N, in Petersburg local mean time, which is what clocks showed in 1865.</li>
-        <li>That makes Dostoevsky's light literary rather than exact. "Nearly eight o'clock, the sun was setting" (Part II) is more than an hour early; the sun set around 20:55 that week.</li>
+        <li>That makes Dostoevsky's light literary rather than exact. "Nearly eight o'clock, the sun was setting" (Part II) is some three quarters of an hour early; the sun set around 20:45 that evening.</li>
       </ul>
 
       <h3>Where the map is uncertain</h3>
       <ul>
-        <li>The base map is today's OpenStreetMap: present-day building footprints, capped at six storeys to suggest the 1860s skyline. Bridges built after 1865 (Palace, Trinity, Birzhevoy, Betancourt) are removed and the routing avoids them.</li>
+        <li>The base map is today's OpenStreetMap: present-day building footprints, capped at six storeys to suggest the 1860s skyline. Bridges built after 1865 (Palace, Trinity, Birzhevoy, Betancourt) are removed and the routing avoids them. The greenery is cut back to what the 1868 plan shows. The buildings, streets and shoreline are not back-dated.</li>
         <li>The garret (Grazhdanskaya 19 / Stolyarny 5) and the pawnbroker's flat (Srednyaya Podyacheskaya 15 / Canal 104) are traditional but still argued over. The police office has two traditions: Canal 67, used here, and Sadovaya 28.</li>
         <li>Kozel's house, the tavern, Porfiry's "grey house", Potchinkov's, Bakaleyev's house number and Svidrigailov's watch-tower have no agreed address.</li>
         <li><b>The 730 paces.</b> At an ordinary 0.71 m pace, 730 paces is about 520 m. The text sends him "towards K. bridge", and that route measures about 1.1 km. Even the shortest street route today is about 0.7 km. Either Raskolnikov took enormous strides, or the number is a novelist's exactness, not a surveyor's.</li>
+      </ul>
+
+      <h3>What is invented</h3>
+      <p>The city is drawn as a painted model, and paint can make a guess look like a fact. This is what stands behind each part of it.</p>
+      <ul>
+        <li><b>Real:</b> where each building stands and its outline (today's), the water, the streets, and the position of the sun in every scene.</li>
+        <li><b>Invented:</b> every facade colour, window, gate, chimney and roof shape, and the paving. They follow the general look of the period, not records of these houses. Which windows are lit is arbitrary; only how many are lit follows the hour.</li>
+        <li><b>Greenery, checked by eye.</b> Today's map has 2,107 green patches here. I compared the 151 larger than 2,000 m² with the 1868 plan and kept 70: 52 as gardens, 18 as open grass. Smaller patches are left out, apart from three islands in the Yusupov Garden pond. So the Field of Mars, Admiralty Square and the Semyonovsky parade ground are bare, as the plan shows them. Trees stand only in the gardens, but the position of each tree is invented.</li>
+        <li><b>Landmarks.</b> The overall heights of St Isaac's (101.5 m), the fortress cathedral (122.5 m) and the Admiralty (72.5 m) are published figures. The tiers and column counts between ground and top are drawn by eye. The Church of the Assumption on the Hay Market is drawn as a ghost because it no longer exists.</li>
+        <li><b>Weather, from the text only.</b> Twelve scenes have weather because the novel gives it to them, and the card quotes the sentence. Every other scene gets a plain sky for its date and hour. Two tempting ones are left out: the "fog" that opens Part VI is a figure of speech, and the full moon of Part III is in his dream.</li>
+        <li><b>One window.</b> In Part II, ch. 6 he sees "one distant attic window on the left bank, flashing as though on fire". The novel does not say which. The house here is my choice.</li>
       </ul>
 
       <h3>The 1868 plan</h3>
@@ -453,7 +467,8 @@ body.intro-on .mast .readout, body.intro-on #panel, body.intro-on #tools, body.i
         <li>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL.</li>
         <li>1868 plan: M. I. Musnitsky, <i>План С. Петербурга</i> (St Petersburg: A. Ilyin, 1868), public domain, via <a href="https://commons.wikimedia.org/wiki/File:Plan_of_Saint-Petersburg_by_Musnitsky,_1868.jpg" target="_blank" rel="noopener">Wikimedia Commons</a>.</li>
         <li>Address traditions: <a href="https://peterburg2.ru/articles/marshrut-po-peterburgu-adresa-geroev-romana-prestuplenie-i-nakazanie-231759.html" target="_blank" rel="noopener">peterburg2.ru</a>, <a href="https://www.vokrugsveta.ru/articles/mesto-prestupleniya-i-nakazaniya-izmenit-nelzya-gde-snimali-novyi-serial-po-romanu-fedora-dostoevskogo-id5955567/" target="_blank" rel="noopener">Vokrug Sveta</a>, and the KudaGo Dostoevsky list. All are popular guides; none is a critical edition.</li>
-        <li>Rendering: three.js r147.</li>
+        <li>Landmark heights: <a href="https://en.wikipedia.org/wiki/Saint_Isaac%27s_Cathedral" target="_blank" rel="noopener">St Isaac's</a>, <a href="https://www.aviewoncities.com/st-petersburg/peter-and-paul-cathedral" target="_blank" rel="noopener">fortress cathedral</a>, <a href="https://www.sputnik8.com/ru/st-petersburg/sights/admiralteystvo/info" target="_blank" rel="noopener">Admiralty</a>. Reference and travel sites, not surveys.</li>
+        <li>Rendering: three.js r147. Every texture is computed in the browser when the page loads; there are no image files behind the city.</li>
       </ul>
 
       <h3>Credits</h3>
@@ -534,13 +549,9 @@ function toV2(r) { var o = []; for (var i = 0; i < r.length; i += 2) o.push(new 
 
 // ---------- palette ----------
 var C = {
-  land: new THREE.Color('#d8c690'), granite: new THREE.Color('#8f7f73'), water: new THREE.Color('#5f776d'),
-  park: new THREE.Color('#9da36b'), bridge: new THREE.Color('#6f675e'), street: new THREE.Color('#efe4c4'),
   ink: new THREE.Color('#22180e'), blood: new THREE.Color('#8a2a1c'), ochre: new THREE.Color('#b8871c'), slate: new THREE.Color('#34556b'),
   gold: new THREE.Color('#d9a93a')
 };
-var FACADES = ['#d6b35c', '#dcbf73', '#e3cc8a', '#d9b766', '#e6d6aa', '#c99a72', '#cfa58a', '#b9b49a', '#a8b09a', '#e1c27a', '#d4b98c', '#c4ab7d'].map(function (h) { return new THREE.Color(h); });
-var ROOFS = ['#7e4635', '#8a5240', '#5f6a55', '#6d6a63', '#73493a', '#58604f'].map(function (h) { return new THREE.Color(h); });
 
 // ---------- renderer ----------
 var canvas = $('scene');
@@ -549,6 +560,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PHONE ? 1.5 : 2));
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.shadowMap.enabled = !PHONE;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false; // redrawn only when the light, the view or the walker moves: see placeSun()
 var scene = new THREE.Scene();
 var fog = new THREE.Fog(0xd8cfa8, 1500, 6000);
 scene.fog = fog;
@@ -581,150 +593,8 @@ var sc = sun.shadow.camera; sc.left = -700; sc.right = 700; sc.top = 700; sc.bot
 sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.6;
 scene.add(sun); scene.add(sun.target);
 
-// ---------- ground ----------
-var EXT = M.ext; // x0,y0,x1,y1
-function shapesFrom(list) {
-  var shapes = [];
-  list.forEach(function (p) {
-    var outer = ring(p[0]); if (outer.length < 6) return;
-    if (area2(outer) < 0) outer = reverseRing(outer);
-    var sh = new THREE.Shape(toV2(outer));
-    for (var i = 1; i < p.length; i++) { var h = ring(p[i]); if (h.length < 6) continue; if (area2(h) > 0) h = reverseRing(h); sh.holes.push(new THREE.Path(toV2(h))); }
-    shapes.push(sh);
-  });
-  return shapes;
-}
-function reverseRing(r) { var o = []; for (var i = r.length - 2; i >= 0; i -= 2) o.push(r[i], r[i + 1]); return o; }
-function flatMesh(shapes, color, y, depth, opts) {
-  var geo = depth ? new THREE.ExtrudeGeometry(shapes, { depth: depth, bevelEnabled: false, curveSegments: 1 }) : new THREE.ShapeGeometry(shapes, 1);
-  geo.rotateX(-Math.PI / 2);
-  var mat = new THREE.MeshLambertMaterial(Object.assign({ color: color }, opts || {}));
-  var m = new THREE.Mesh(geo, mat); m.position.y = y; m.receiveShadow = true; return m;
-}
-var EMB = 3.2; // embankment height, exaggerated a little
-var water = { material: new THREE.MeshPhongMaterial({ color: C.water, shininess: 60, specular: 0x7d8a80 }) };
-var landMesh, parkMesh, bridgeMesh, streetLines, bldMesh;
-
-function buildGround() {
-  var landShapes = shapesFrom(M.land);
-  var land = flatMesh(landShapes, C.land, -EMB, EMB, {});
-  // embankment sides darker: colour by normal using a second material group
-  land.material = [new THREE.MeshLambertMaterial({ color: C.land }), new THREE.MeshLambertMaterial({ color: C.granite })];
-  landMesh = land; scene.add(land);
-  var wm = new THREE.Mesh(new THREE.ShapeGeometry(shapesFrom(M.water), 1), water.material);
-  wm.geometry.rotateX(-Math.PI / 2); wm.position.y = -EMB + 0.6; wm.receiveShadow = true; scene.add(wm);
-  // beyond the surveyed area the city simply goes on: a plain surround fading into the haze
-  var B = 40000, outer = new THREE.Shape([new THREE.Vector2(EXT[0] - B, EXT[1] - B), new THREE.Vector2(EXT[2] + B, EXT[1] - B), new THREE.Vector2(EXT[2] + B, EXT[3] + B), new THREE.Vector2(EXT[0] - B, EXT[3] + B)]);
-  outer.holes.push(new THREE.Path([new THREE.Vector2(EXT[0], EXT[1]), new THREE.Vector2(EXT[0], EXT[3]), new THREE.Vector2(EXT[2], EXT[3]), new THREE.Vector2(EXT[2], EXT[1])]));
-  var og = new THREE.ShapeGeometry(outer, 1); og.rotateX(-Math.PI / 2);
-  var surround = new THREE.Mesh(og, new THREE.MeshLambertMaterial({ color: new THREE.Color('#bfae80') })); surround.position.y = -0.05; scene.add(surround);
-  parkMesh = flatMesh(shapesFrom(M.parks), C.park, 0.08, 0, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  scene.add(parkMesh);
-  bridgeMesh = flatMesh(shapesFrom(M.br), C.bridge, -0.9, 1.25, {});
-  bridgeMesh.castShadow = true; scene.add(bridgeMesh);
-  // streets as faint centre lines
-  var pos = [];
-  M.s.forEach(function (s) { var r = ring(s[1]); for (var i = 0; i + 3 < r.length; i += 2) { pos.push(r[i], 0.25, -r[i + 1], r[i + 2], 0.25, -r[i + 3]); } });
-  var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  streetLines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: C.street, transparent: true, opacity: 0.55 }));
-  scene.add(streetLines);
-}
-
-// ---------- buildings ----------
-function hash(i) { var x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
-var ISAAC = null, LMP = {};
-S.landmarks.forEach(function (l) { LMP[l.id] = l.p; });
-function buildBuildings() {
-  var P = [], N = [], Cl = [];
-  var tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3(), nrm = new THREE.Vector3();
-  function pushTri(ax, ay, az, bx, by, bz, cx, cy, cz, nx, ny, nz, col) {
-    // keep winding consistent with the intended normal
-    tmpA.set(bx - ax, by - ay, bz - az); tmpB.set(cx - ax, cy - ay, cz - az); nrm.crossVectors(tmpA, tmpB);
-    if (nrm.x * nx + nrm.y * ny + nrm.z * nz < 0) { var t; t = bx; bx = cx; cx = t; t = by; by = cy; cy = t; t = bz; bz = cz; cz = t; }
-    P.push(ax, ay, az, bx, by, bz, cx, cy, cz); N.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
-    Cl.push(col[0], col[1], col[2], col[3], col[4], col[5], col[6], col[7], col[8]);
-  }
-  var isaac = LMP.isaac;
-  M.b.forEach(function (b, bi) {
-    var lv = b[0], kind = b[1];
-    var outer = ring(b[2]); if (outer.length < 6) return;
-    if (area2(outer) < 0) outer = reverseRing(outer);
-    var holes = [];
-    for (var i = 3; i < b.length; i++) { var h = ring(b[i]); if (h.length < 6) continue; if (area2(h) > 0) h = reverseRing(h); holes.push(h); }
-    var cx = outer[0], cy = outer[1];
-    var hgt = lv * 3.7 + 1.2 + hash(bi) * 1.6;
-    if (kind === 1) hgt = Math.max(hgt, 16);
-    if (isaac && Math.hypot(cx - isaac[0], cy - isaac[1]) < 75) hgt = 38;
-    var fc = FACADES[Math.floor(hash(bi + 7) * FACADES.length)];
-    if (kind === 1) fc = new THREE.Color('#ece3cf');
-    var rc = ROOFS[Math.floor(hash(bi + 13) * ROOFS.length)];
-    var lo = fc.clone().multiplyScalar(0.72), hi = fc;
-    var colWall = function (top) { return top ? hi : lo; };
-    [outer].concat(holes).forEach(function (r) {
-      var n = r.length / 2;
-      for (var i = 0; i < n; i++) {
-        var j = (i + 1) % n;
-        var ax = r[2 * i], ay = -r[2 * i + 1], bx = r[2 * j], by = -r[2 * j + 1];
-        var dx = bx - ax, dz = by - ay; var L = Math.hypot(dx, dz) || 1;
-        // outward normal for a CCW outer ring (map coords) or CW hole, mapped to world x/z
-        var nx = (r[2 * j + 1] - r[2 * i + 1]) / L, nz = (r[2 * j] - r[2 * i]) / L;
-        var c0 = colWall(false), c1 = colWall(true);
-        pushTri(ax, 0, ay, bx, 0, by, bx, hgt, by, nx, 0, nz, [c0.r, c0.g, c0.b, c0.r, c0.g, c0.b, c1.r, c1.g, c1.b]);
-        pushTri(ax, 0, ay, bx, hgt, by, ax, hgt, ay, nx, 0, nz, [c0.r, c0.g, c0.b, c1.r, c1.g, c1.b, c1.r, c1.g, c1.b]);
-      }
-    });
-    var contour = toV2(outer), hv = holes.map(toV2);
-    var tris = THREE.ShapeUtils.triangulateShape(contour, hv);
-    var all = contour.concat.apply(contour, hv);
-    var rcol = [rc.r, rc.g, rc.b, rc.r, rc.g, rc.b, rc.r, rc.g, rc.b];
-    tris.forEach(function (t) {
-      var a = all[t[0]], bb = all[t[1]], c = all[t[2]];
-      pushTri(a.x, hgt, -a.y, bb.x, hgt, -bb.y, c.x, hgt, -c.y, 0, 1, 0, rcol);
-    });
-  });
-  var g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(Cl, 3));
-  bldMesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
-  bldMesh.castShadow = true; bldMesh.receiveShadow = true;
-  scene.add(bldMesh);
-}
-
-// ---------- landmarks ----------
-var goldMat = new THREE.MeshStandardMaterial({ color: C.gold, metalness: 0.75, roughness: 0.32, emissive: 0x3a2706 });
-var whiteMat = new THREE.MeshLambertMaterial({ color: 0xece3cf });
-function addAt(mesh, p, y) { mesh.position.set(p[0], y, -p[1]); mesh.castShadow = true; scene.add(mesh); return mesh; }
-var ghost;
-function buildLandmarks() {
-  var p = LMP.isaac;
-  addAt(new THREE.Mesh(new THREE.CylinderGeometry(17, 18, 22, 32), whiteMat), p, 38 + 11);
-  var dome = new THREE.Mesh(new THREE.SphereGeometry(14.5, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), goldMat); addAt(dome, p, 60);
-  addAt(new THREE.Mesh(new THREE.CylinderGeometry(3, 3.4, 12, 16), goldMat), p, 80);
-  addAt(new THREE.Mesh(new THREE.ConeGeometry(1.4, 9, 8), goldMat), p, 90);
-  [[-28, -28], [28, -28], [-28, 28], [28, 28]].forEach(function (o) { addAt(new THREE.Mesh(new THREE.SphereGeometry(4, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), goldMat), [p[0] + o[0], p[1] + o[1]], 42); });
-  p = LMP.admiralty;
-  addAt(new THREE.Mesh(new THREE.BoxGeometry(22, 30, 22), whiteMat), [p[0], p[1] - 70], 15);
-  addAt(new THREE.Mesh(new THREE.CylinderGeometry(6, 7, 14, 8), whiteMat), [p[0], p[1] - 70], 37);
-  addAt(new THREE.Mesh(new THREE.ConeGeometry(2.6, 30, 8), goldMat), [p[0], p[1] - 70], 59);
-  p = LMP.peterpaul;
-  addAt(new THREE.Mesh(new THREE.BoxGeometry(14, 42, 14), whiteMat), [p[0] - 62, p[1]], 21);
-  addAt(new THREE.Mesh(new THREE.CylinderGeometry(4.5, 6, 16, 8), goldMat), [p[0] - 62, p[1]], 50);
-  addAt(new THREE.Mesh(new THREE.ConeGeometry(2.2, 64, 8), goldMat), [p[0] - 62, p[1]], 90);
-  // the vanished Church of the Assumption on the Hay Market, drawn as a ghost
-  p = LMP.assumption;
-  var gm = new THREE.MeshLambertMaterial({ color: 0xf2ead8, transparent: true, opacity: 0.55, depthWrite: false });
-  var gg = new THREE.MeshLambertMaterial({ color: C.gold, transparent: true, opacity: 0.6, depthWrite: false });
-  ghost = new THREE.Group();
-  var body = new THREE.Mesh(new THREE.BoxGeometry(34, 16, 26), gm); body.position.set(0, 8, 0); ghost.add(body);
-  var bel = new THREE.Mesh(new THREE.BoxGeometry(10, 34, 10), gm); bel.position.set(-24, 17, 0); ghost.add(bel);
-  var spire = new THREE.Mesh(new THREE.ConeGeometry(3, 14, 8), gg); spire.position.set(-24, 41, 0); ghost.add(spire);
-  [[0, 0, 7], [-9, -7, 4.5], [9, -7, 4.5], [-9, 7, 4.5], [9, 7, 4.5]].forEach(function (d) {
-    var dr = new THREE.Mesh(new THREE.CylinderGeometry(d[2] * 0.8, d[2] * 0.8, d[2] * 1.4, 12), gm); dr.position.set(d[0], 16 + d[2] * 0.7, d[1]); ghost.add(dr);
-    var dm = new THREE.Mesh(new THREE.SphereGeometry(d[2], 14, 10), gg); dm.position.set(d[0], 16 + d[2] * 1.4 + d[2] * 0.5, d[1]); ghost.add(dm);
-  });
-  ghost.position.set(p[0], 0, -p[1]); ghost.rotation.y = 0.62; scene.add(ghost);
-}
+// ---------- the city: ground, water, buildings, trees, landmarks, weather (src/world.js) ----------
+/*__WORLD__*/
 
 // ---------- locations ----------
 var LOC = S.locations, locMeshes = {};
@@ -754,6 +624,11 @@ var routeObjs = {};
 var lineMats = [];
 function mkLineMat(color, width, dashed, opacity) {
   var m = new THREE.LineMaterial({ color: color.getHex ? color.getHex() : color, linewidth: width, dashed: !!dashed, dashSize: 14, gapSize: 9, transparent: true, opacity: opacity == null ? 1 : opacity, depthTest: true });
+  if (dashed && m.opacity === 1) {
+    // three.js drops the round ends of dashed segments, which notches every bend made of short pieces. Keep
+    // them: they join up inside a dash and vanish inside a gap. (Faint lines are left alone: overlaps would show.)
+    m.fragmentShader = m.fragmentShader.replace('if ( vUv.y < - 1.0 || vUv.y > 1.0 ) discard;', '');
+  }
   lineMats.push(m); return m;
 }
 function buildRoutes() {
@@ -840,10 +715,11 @@ function sunPos(day, hhmm) {
 var lightNow = null, lightTarget = null;
 function setLight(st, k) {
   var dirEl = Math.max(st.el, 4) * Math.PI / 180;
-  var d = new THREE.Vector3(Math.sin(st.az) * Math.cos(dirEl), Math.sin(dirEl), Math.cos(st.az) * Math.cos(dirEl));
+  // azimuth runs clockwise from north and z points south, hence the minus
+  var d = new THREE.Vector3(Math.sin(st.az) * Math.cos(dirEl), Math.sin(dirEl), -Math.cos(st.az) * Math.cos(dirEl));
   if (st.el < -2) d.set(0.35, 0.8, 0.45).normalize(); // night: soft moonless sky light from overhead
   skyUni.top.value.copy(k.top); skyUni.horizon.value.copy(k.hor); skyUni.sunCol.value.copy(st.el > -1 ? k.sun : new THREE.Color(0, 0, 0));
-  var sd = new THREE.Vector3(Math.sin(st.az) * Math.cos(st.el * Math.PI / 180), Math.sin(st.el * Math.PI / 180), Math.cos(st.az) * Math.cos(st.el * Math.PI / 180));
+  var sd = new THREE.Vector3(Math.sin(st.az) * Math.cos(st.el * Math.PI / 180), Math.sin(st.el * Math.PI / 180), -Math.cos(st.az) * Math.cos(st.el * Math.PI / 180));
   skyUni.sunDir.value.copy(sd);
   sun.color.copy(k.sun); sun.intensity = k.si; hemi.intensity = k.hi;
   hemi.color.copy(k.top).lerp(new THREE.Color('#fff2d0'), 0.45); hemi.groundColor.copy(k.hor).multiplyScalar(0.6);
@@ -852,11 +728,12 @@ function setLight(st, k) {
   var night = st.el < -4;
   document.body.classList.toggle('night', night);
   labelsNight = night;
-  water.material.color.copy(C.water).lerp(k.top, 0.25);
+  cityLight(st, k, sd);
+  renderer.shadowMap.needsUpdate = true;
 }
 var sunDir = new THREE.Vector3(0.3, 0.8, 0.4), labelsNight = false;
 var skyFrom = null, skyTo = null, skyT = 1;
-function blendSky(a, b, t) { return { top: lerpC(a.top, b.top, t), hor: lerpC(a.hor, b.hor, t), sun: lerpC(a.sun, b.sun, t), fog: lerpC(a.fog, b.fog, t), si: a.si + (b.si - a.si) * t, hi: a.hi + (b.hi - a.hi) * t }; }
+function blendSky(a, b, t) { return { top: lerpC(a.top, b.top, t), hor: lerpC(a.hor, b.hor, t), sun: lerpC(a.sun, b.sun, t), fog: lerpC(a.fog, b.fog, t), si: a.si + (b.si - a.si) * t, hi: a.hi + (b.hi - a.hi) * t, air: blendAir(a.air, b.air, t) }; }
 
 // ---------- labels ----------
 var labelLayer = $('labels'), labels = [];
@@ -875,8 +752,8 @@ function buildLabels() {
     mkLabel(l.name, l.ru, l.conf === 'conjectural' ? 'conj' : '', new THREE.Vector3(l.p[0], 36, -l.p[1]), k);
   });
   S.landmarks.forEach(function (l) {
-    var h = { isaac: 104, admiralty: 76, peterpaul: 125, assumption: 50, dostoevsky: 22, winter: 28 }[l.id] || 30;
-    var o = mkLabel(l.name, null, 'lm', new THREE.Vector3(l.p[0], h, -l.p[1]), 'lm:' + l.id);
+    var t = LM_TOP[l.id] || [l.p[0], l.p[1], { assumption: 50, dostoevsky: 22, winter: 28 }[l.id] || 30];
+    mkLabel(l.name, null, 'lm', new THREE.Vector3(t[0], t[2], -t[1]), 'lm:' + l.id);
   });
 }
 var v3 = new THREE.Vector3();
@@ -978,6 +855,11 @@ function renderPanel(e) {
   if (e.who === 'S') fact('Who', 'Svidrigailov, not Raskolnikov');
   if (e.len) fact('Walk', fmtM(e.len) + (e.rc === 'inferred' ? ' · route inferred (dashed)' : ' · streets given by the text'));
   else fact('Walk', e.loc === 'siberia' ? 'off the map' : 'stays put');
+  if (e.air) {
+    var ar = document.createElement('span'); ar.className = 'air'; ar.innerHTML = '<q></q> <span></span>';
+    ar.firstChild.textContent = typo(e.air.q, true); ar.lastChild.textContent = partLabel(e.air.ref) + '.' + (e.air.note ? ' ' + typo(e.air.note) : '');
+    fact('The air', ar);
+  }
   fact('The text', typo(l.text));
   if (l.book) {
     var bk = document.createElement('span');
@@ -1069,11 +951,14 @@ function markTimeline() {
 }
 
 // ---------- route display ----------
-var matCur = mkLineMat(C.blood, 4.5, false, 1), matCurDash = mkLineMat(C.blood, 4.5, true, 1);
+// the current walk is a red line on a paper-coloured casing, like a road on a printed map: the red iron roofs would swallow it otherwise
+var BLOOD = C.blood.clone().convertSRGBToLinear(), SLATE = C.slate.clone().convertSRGBToLinear();
+var matCur = mkLineMat(BLOOD, 4.5, false, 1), matCurDash = mkLineMat(BLOOD, 4.5, true, 1);
+var matCase = mkLineMat(lin('#f3e6c4'), 8.5, false, 1), caseLine = null;
 var matDay = mkLineMat(C.ink, 2.4, false, 0.55), matDayDash = mkLineMat(C.ink, 2.4, true, 0.55);
 var matAll = mkLineMat(C.ink, 1.5, false, 0.22), matAllDash = mkLineMat(C.ink, 1.5, true, 0.22);
-var matS = mkLineMat(C.slate, 3.2, true, 0.95), matSFaint = mkLineMat(C.slate, 2, true, 0.4);
-matCur.depthTest = false; matCurDash.depthTest = false; matS.depthTest = false;
+var matS = mkLineMat(SLATE, 4, true, 1), matSFaint = mkLineMat(C.slate, 2, true, 0.4);
+matCur.depthTest = false; matCurDash.depthTest = false; matS.depthTest = false; matCase.depthTest = false;
 function styleRoutes() {
   var cd = dayOf(cur).d;
   EV.forEach(function (e) {
@@ -1089,6 +974,10 @@ function styleRoutes() {
     o.line.renderOrder = e === cur ? 6 : 2;
     fullTrail(o);
   });
+  // the casing borrows the current walk's geometry, so it grows with the walker
+  var now = routeObjs[cur.id];
+  if (now && !caseLine) { caseLine = new THREE.Line2(now.line.geometry, matCase); caseLine.renderOrder = 4; caseLine.frustumCulled = false; scene.add(caseLine); }
+  if (caseLine) { caseLine.visible = !!now && now.line.visible; if (now) caseLine.geometry = now.line.geometry; }
 }
 
 // ---------- camera flights ----------
@@ -1109,6 +998,7 @@ function frameFor(e) {
   var dir = camera.position.clone().sub(controls.target); dir.y = 0;
   if (dir.lengthSq() < 1) dir.set(0, 0, 1);
   dir.normalize();
+  if (e.air && e.air.k === 'pink') dir.set(Math.sin(ATTIC.view), 0, Math.cos(ATTIC.view));
   var pol = dist > 2600 ? 0.6 : dist > 1500 ? 0.78 : 0.92;
   var pos = c2.clone().add(dir.multiplyScalar(Math.sin(pol) * dist)); pos.y = Math.cos(pol) * dist;
   // shift so the target sits left of the card on wide screens
@@ -1116,7 +1006,9 @@ function frameFor(e) {
 }
 function flyTo(fr, dur) {
   if (REDUCED || !dur) { controls.target.copy(fr.target); camera.position.copy(fr.pos); controls.update(); return; }
-  flight = { t0: performance.now(), dur: dur, fromT: controls.target.clone(), fromP: camera.position.clone(), toT: fr.target, toP: fr.pos };
+  var a = camState(), off = fr.pos.clone().sub(fr.target), d = off.length();
+  flight = { t0: performance.now(), dur: dur, from: a, toT: fr.target, toP: fr.pos, d: d, pol: Math.acos(Math.max(-1, Math.min(1, off.y / d))), turn: wrapAngle(Math.atan2(off.x, off.z) - a.az) };
+  if (Math.abs(flight.turn) > 0.6) flight.dur *= 1.8;
 }
 function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
 
@@ -1167,17 +1059,23 @@ function pointAt(o, d) {
   var a = o.pts[k - 1], b = o.pts[k], seg = o.cum[k] - o.cum[k - 1] || 1;
   return { k: k, t: Math.min(1, Math.max(0, (d - o.cum[k - 1]) / seg)), a: a, b: b };
 }
+// the segment underfoot is shortened to where he stands; its dash lengths have to shrink with it, not stretch
+function trailDash(o, i, len) {
+  var d = o.line.geometry.attributes.instanceDistanceStart.data;
+  d.array[i * 2 + 1] = len == null ? o.cum[i + 1] : o.cum[i] + len; d.needsUpdate = true;
+}
 function setTrail(o, k, x, z) {
   var attr = o.line.geometry.attributes.instanceStart, arr = attr.data.array, m;
-  if (o.mod >= 0 && o.mod !== k - 1) { m = o.mod * 6 + 3; arr[m] = o.orig[m]; arr[m + 1] = o.orig[m + 1]; arr[m + 2] = o.orig[m + 2]; }
+  if (o.mod >= 0 && o.mod !== k - 1) { m = o.mod * 6 + 3; arr[m] = o.orig[m]; arr[m + 1] = o.orig[m + 1]; arr[m + 2] = o.orig[m + 2]; trailDash(o, o.mod); }
   m = (k - 1) * 6 + 3; arr[m] = x; arr[m + 1] = o.orig[m + 1]; arr[m + 2] = z;
+  trailDash(o, k - 1, Math.hypot(x - o.pts[k - 1].x, z - o.pts[k - 1].z));
   o.mod = k - 1; attr.data.needsUpdate = true;
   o.line.geometry.instanceCount = k;
 }
 function fullTrail(o) {
   if (o.mod >= 0) {
     var attr = o.line.geometry.attributes.instanceStart, arr = attr.data.array, m = o.mod * 6 + 3;
-    arr[m] = o.orig[m]; arr[m + 1] = o.orig[m + 1]; arr[m + 2] = o.orig[m + 2]; o.mod = -1; attr.data.needsUpdate = true;
+    arr[m] = o.orig[m]; arr[m + 1] = o.orig[m + 1]; arr[m + 2] = o.orig[m + 2]; trailDash(o, o.mod); o.mod = -1; attr.data.needsUpdate = true;
   }
   o.line.geometry.instanceCount = Infinity;
 }
@@ -1215,7 +1113,7 @@ function select(id, opts) {
   Object.keys(locMeshes).forEach(function (k) { var g = locMeshes[k]; var on = k === e.loc; g.scale.setScalar(on ? 1.5 : (dayLocs[k] ? 1 : 0.7)); g.userData.ring.material.opacity = on ? 1 : 0.6; });
   // light
   var to = e.day === 99 ? { el: 14, az: 2.0 } : sunPos(e.day, e.t);
-  var k = skyAt(to.el);
+  var k = withAir(skyAt(to.el), e, to.el);
   skyFrom = lightNow ? lightNow : k; skyTo = k; skyT = REDUCED ? 1 : 0; lightTarget = to;
   if (REDUCED) setLight(to, k);
   // siberia
@@ -1275,7 +1173,7 @@ function toast(msg, ms) {
 }
 function setPlan(on) {
   planOn = on; $('t-plan').setAttribute('aria-pressed', on); $('plan-op').hidden = !on;
-  planMesh.visible = on; bldMesh.visible = !on; streetLines.visible = !on; parkMesh.visible = !on; // parks sit too close to the plane and show through
+  planMesh.visible = on; cityLayers(!on); renderer.shadowMap.needsUpdate = true;
   chromeCache = null;
 }
 $('t-plan').onclick = function () {
@@ -1579,12 +1477,12 @@ window.addEventListener('resize', function () { chromeCache = null; resize(); })
 var last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
-  var dt = Math.min(0.1, (now - last) / 1000); last = now;
+  var dt = Math.min(0.1, (now - last) / 1000); watchSpeed(now - last); last = now;
   if (intro) introFrame(now);
   if (flight) {
     var t = Math.min(1, (now - flight.t0) / flight.dur), k = ease(t);
-    controls.target.lerpVectors(flight.fromT, flight.toT, k);
-    camera.position.lerpVectors(flight.fromP, flight.toP, k);
+    // swing around the target rather than cutting a straight line through the air above it
+    var f0 = flight.from; setCam(f0.t.clone().lerp(flight.toT, k), f0.d + (flight.d - f0.d) * k, f0.pol + (flight.pol - f0.pol) * k, f0.az + flight.turn * k);
     if (t >= 1) flight = null;
   }
   if (skyT < 1) {
@@ -1611,25 +1509,53 @@ function frame(now) {
   if (playing) $('prog-i').style.width = (Math.min(1, (now - scene0) / sceneDur) * 100).toFixed(2) + '%';
   var pulse = 1 + Math.sin(now / 380) * 0.08;
   if (cur && locMeshes[cur.loc]) locMeshes[cur.loc].userData.ring.scale.setScalar(pulse);
-  // shadows follow the view
-  sun.target.position.copy(controls.target);
-  sun.position.copy(controls.target).addScaledVector(sunDir, 2000);
-  var ext = Math.min(1400, Math.max(500, camD * 0.9)); sc_set(ext);
-  fog.near = camD * 0.85 + 300; fog.far = camD * 2.3 + 1800;
+  sc_set(Math.min(1400, Math.max(500, camD * 0.9))); placeSun();
+  if (walk) renderer.shadowMap.needsUpdate = true;
+  fog.near = (camD * 0.85 + 300) * airNow.near; fog.far = (camD * 2.3 + 1800) * airNow.far;
   sky.position.copy(camera.position);
+  cityFrame(now, camD, dt);
   controls.update();
   renderer.render(scene, camera);
   updateLabels();
 }
 var lastExt = 0;
-function sc_set(e) { if (Math.abs(e - lastExt) < 60) return; lastExt = e; sc.left = -e; sc.right = e; sc.top = e; sc.bottom = -e; sc.updateProjectionMatrix(); }
+function sc_set(e) { if (Math.abs(e - lastExt) < 60) return; lastExt = e; sc.left = -e; sc.right = e; sc.top = e; sc.bottom = -e; sc.updateProjectionMatrix(); renderer.shadowMap.needsUpdate = true; }
+// shadows follow the view in whole shadow-map pixels, so their edges don't crawl as you pan
+var sunR = new THREE.Vector3(), sunUp = new THREE.Vector3(), sunAt = new THREE.Vector3();
+function placeSun() {
+  var px = 2 * lastExt / sun.shadow.mapSize.x, t = controls.target;
+  sunR.set(sunDir.z, 0, -sunDir.x).normalize(); sunUp.copy(sunDir).cross(sunR);
+  var a = t.dot(sunR), b = t.dot(sunUp);
+  sunAt.copy(t).addScaledVector(sunR, Math.round(a / px) * px - a).addScaledVector(sunUp, Math.round(b / px) * px - b);
+  if (sunAt.distanceToSquared(sun.target.position) > 0.01) { sun.target.position.copy(sunAt); renderer.shadowMap.needsUpdate = true; }
+  sun.position.copy(sunAt).addScaledVector(sunDir, 2000);
+}
+
+// ---------- quality ----------
+// If the page runs below about 24 frames a second, give something up, one step at a time, least
+// visible first. It never steps back up, so it can't flicker between two looks. ?q=high turns it off.
+var quality = 0, times = [], settle = 0, HIGH = /[?&]q=high\b/.test(location.search);
+var STEPS = [
+  function () { renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1)); resize(); },
+  function () { sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } thinCity(); },
+  function () { sun.castShadow = false; U.uDirectAo.value = 0.75; } // the baked shade takes over, as on phones
+];
+function watchSpeed(ms) {
+  if (HIGH || quality >= STEPS.length) return;
+  if (document.hidden || ms > 3000) { times.length = 0; return; } // a tab coming back, not a slow frame
+  settle += ms; if (settle < 2500) return; // shaders compile in the first frames after a change
+  times.push(ms); if (times.length < 45 && (times.length < 7 || settle < 5500)) return;
+  times.sort(function (a, b) { return a - b; });
+  if (times[times.length >> 1] > 42) { STEPS[quality++](); settle = 0; renderer.shadowMap.needsUpdate = true; document.documentElement.dataset.quality = quality; }
+  times.length = 0; settle = Math.min(settle, 2500);
+}
 
 // ---------- boot ----------
 function boot(state) {
   loadMsg.textContent = 'Raising 6,600 buildings…';
   setTimeout(function () {
     try {
-      buildGround(); buildBuildings(); buildLandmarks(); buildPins(); buildRoutes(); buildLabels();
+      buildCity(); buildPins(); buildRoutes(); buildLabels();
       rebuildSeq(); buildTimeline();
       camera.position.set(-900, 1400, 1300); controls.target.set(-400, 0, 0);
       resize();
