@@ -44,7 +44,9 @@ body { background: var(--paper); color: var(--ink); font-family: var(--body); fo
 .mast { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 14px); left: var(--gutter-l); max-width: min(520px, calc(100% - var(--panel-w) - 64px)); pointer-events: none; }
 .mast h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(26px, 3.2vw, 40px); line-height: 1.02; letter-spacing: -0.01em; text-wrap: balance; color: var(--ink); text-shadow: 0 1px 0 rgba(236,223,184,.7), 0 0 18px rgba(236,223,184,.85); }
 .mast h1 i { font-style: italic; color: var(--blood); }
-.mast .ru { font-family: var(--body); font-style: italic; font-size: 13.5px; color: var(--ink-2); margin-top: 4px; text-shadow: 0 0 10px rgba(236,223,184,.9); }
+.mast .ru { font-family: var(--body); font-style: italic; font-size: 13.5px; line-height: 1.35; color: var(--ink-2); margin-top: 6px; width: fit-content; padding: 2px 8px 3px; background: var(--paper-glass); border-radius: 2px; }
+body.night .mast h1 { color: #efe3c0; text-shadow: 0 0 3px rgba(20,22,34,.8), 0 0 18px rgba(20,22,34,.9); }
+body.night .mast h1 i { color: #e8806a; }
 .readout { margin-top: 10px; display: inline-flex; flex-wrap: wrap; gap: 0; font-family: var(--mono); font-size: 12px; letter-spacing: .02em; color: var(--ink); background: var(--paper-glass); border: 1px solid var(--rule); border-radius: 2px; pointer-events: auto; }
 .readout span { padding: 4px 9px; border-right: 1px solid var(--rule); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .readout span:last-child { border-right: 0; }
@@ -622,6 +624,11 @@ var routeObjs = {};
 var lineMats = [];
 function mkLineMat(color, width, dashed, opacity) {
   var m = new THREE.LineMaterial({ color: color.getHex ? color.getHex() : color, linewidth: width, dashed: !!dashed, dashSize: 14, gapSize: 9, transparent: true, opacity: opacity == null ? 1 : opacity, depthTest: true });
+  if (dashed && m.opacity === 1) {
+    // three.js drops the round ends of dashed segments, which notches every bend made of short pieces. Keep
+    // them: they join up inside a dash and vanish inside a gap. (Faint lines are left alone: overlaps would show.)
+    m.fragmentShader = m.fragmentShader.replace('if ( vUv.y < - 1.0 || vUv.y > 1.0 ) discard;', '');
+  }
   lineMats.push(m); return m;
 }
 function buildRoutes() {
@@ -1052,17 +1059,23 @@ function pointAt(o, d) {
   var a = o.pts[k - 1], b = o.pts[k], seg = o.cum[k] - o.cum[k - 1] || 1;
   return { k: k, t: Math.min(1, Math.max(0, (d - o.cum[k - 1]) / seg)), a: a, b: b };
 }
+// the segment underfoot is shortened to where he stands; its dash lengths have to shrink with it, not stretch
+function trailDash(o, i, len) {
+  var d = o.line.geometry.attributes.instanceDistanceStart.data;
+  d.array[i * 2 + 1] = len == null ? o.cum[i + 1] : o.cum[i] + len; d.needsUpdate = true;
+}
 function setTrail(o, k, x, z) {
   var attr = o.line.geometry.attributes.instanceStart, arr = attr.data.array, m;
-  if (o.mod >= 0 && o.mod !== k - 1) { m = o.mod * 6 + 3; arr[m] = o.orig[m]; arr[m + 1] = o.orig[m + 1]; arr[m + 2] = o.orig[m + 2]; }
+  if (o.mod >= 0 && o.mod !== k - 1) { m = o.mod * 6 + 3; arr[m] = o.orig[m]; arr[m + 1] = o.orig[m + 1]; arr[m + 2] = o.orig[m + 2]; trailDash(o, o.mod); }
   m = (k - 1) * 6 + 3; arr[m] = x; arr[m + 1] = o.orig[m + 1]; arr[m + 2] = z;
+  trailDash(o, k - 1, Math.hypot(x - o.pts[k - 1].x, z - o.pts[k - 1].z));
   o.mod = k - 1; attr.data.needsUpdate = true;
   o.line.geometry.instanceCount = k;
 }
 function fullTrail(o) {
   if (o.mod >= 0) {
     var attr = o.line.geometry.attributes.instanceStart, arr = attr.data.array, m = o.mod * 6 + 3;
-    arr[m] = o.orig[m]; arr[m + 1] = o.orig[m + 1]; arr[m + 2] = o.orig[m + 2]; o.mod = -1; attr.data.needsUpdate = true;
+    arr[m] = o.orig[m]; arr[m + 1] = o.orig[m + 1]; arr[m + 2] = o.orig[m + 2]; trailDash(o, o.mod); o.mod = -1; attr.data.needsUpdate = true;
   }
   o.line.geometry.instanceCount = Infinity;
 }

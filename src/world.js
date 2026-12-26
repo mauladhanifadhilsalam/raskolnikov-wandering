@@ -558,7 +558,8 @@ function buildLandmarks() {
   function cyl(to, r1, r0, h, u, y, v, n) { put(to, new THREE.CylinderGeometry(r1, r0, h, n || 20), u, y + h / 2, v); }
   function dome(to, r, k, u, y, v) { var g = new THREE.SphereGeometry(r, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1, k, 1); put(to, g, u, y, v); }
   function pediment(w, h, d, u, y, v, ry) { // a gable: triangular prism, ridge along the portico's depth
-    var g = new THREE.CylinderGeometry(1, 1, 1, 3, 1); g.rotateY(Math.PI); g.rotateX(-Math.PI / 2); g.translate(0, 0.5, 0); g.scale(w / 1.732, h / 1.5, d); put(st, g, u, y, v, ry);
+    var g = new THREE.CylinderGeometry(1, 1, 1, 3, 1).toNonIndexed(); g.rotateX(-Math.PI / 2); g.translate(0, 0.5, 0); g.scale(w / 1.732, h / 1.5, d);
+    g.computeVertexNormals(); put(st, g, u, y, v, ry); // flat faces: the cylinder's own normals would round the gable off
   }
   function footprint(p) { for (var i = 0; i < M.b.length; i++) { var r = ring(M.b[i][2]); if (r.length >= 6 && area2(r) && inRing(p[0], p[1], r)) return r; } return null; }
   var i, k, s, R, GREY = lin('#c9c0ad'), PALE = lin('#ebe2cd'), GRANITE = lin('#8f6a5b'), YELLOW = lin('#dcb45e'), STRAW = lin('#e2c987'), SHADE = lin('#7d7364');
